@@ -1,0 +1,59 @@
+# SolidCat, PURRveyor of SolidCAD
+
+A ginger cat that lives along the bottom of the SolidCraft view while you work.
+
+![SolidCat sees the pointer resting nearby, crouches, wiggles and pounces](media/pounce.gif)
+
+## What it does
+
+- **Visits now and then.** It walks in, finds a free spot along the bottom of the view (never on top
+  of a panel or toolbar, sometimes right beside one), and sits down.
+- **Passes the time like a cat.** It grooms (licks a paw, wipes its face), loafs with its paws tucked
+  in, stretches front and back, and gives the occasional slow blink. After a long while it curls up
+  to sleep with its tail over its nose, then gets up, stretches and wanders off.
+- **Notices the pointer.** Its ears turn toward the pointer and its tail flicks when it's close.
+- **Plays, once a visit.** When the pointer rests low in an empty part of the view, the cat watches it
+  for a moment, then either walks over and sits beside it, or crouches, wiggles and pounces.
+- **Now and then, a stalk.** Rarely, it stalks something only it can see, wiggles and pounces on it.
+- **Gets out of your way.** While you're working (dragging, using a tool, hovering the model or a
+  panel) it doesn't play; it settles down and watches, or naps. Click it and it trots off until its
+  next visit.
+- **Respects reduced motion.** When the operating system asks for reduced motion, it shows a single
+  sleeping pose and doesn't move.
+
+It comes with a still version (one sleeping pose) and matching day and night themes. A size
+setting (0.25 to 1.5, default 0.66) scales the cat; its walking speed scales with it.
+
+| Walk over | Rare stalk |
+|---|---|
+| ![SolidCat watches the pointer, walks over and sits beside it](media/walk-over.gif) | ![SolidCat stalks, wiggles and pounces on nothing in particular](media/stalk-hunt.gif) |
+
+The motion is still being tuned.
+
+## Requirements
+
+SolidCat is an overlay: it draws over the model and grid, under all of SolidCraft's own controls,
+and reads the pointer. That needs the plugin overlay API (`shaders@0.3`) proposed in
+[tangency-labs/solidcraft#27798](https://github.com/tangency-labs/solidcraft/pull/27798). Until a
+SolidCraft release includes it, SolidCraft will not load this plugin.
+
+## Install
+
+1. Build the package: `bash build.sh` (needs Python 3 and `zip`). It writes `dist/solidcat.zip`.
+2. In SolidCraft, open Preferences › Plugins and install `dist/solidcat.zip`.
+3. On SolidCat's card, choose the animated or still overlay, and the day or night theme if you like.
+
+Overlays never appear in renders or exports.
+
+## How it's made
+
+All art is original and drawn by script: `art/make_cat.py` builds every frame from a simple vector
+rig and packs them into `src/cat-atlas.png` (run `python3 art/make_cat.py OUT_DIR`; it needs
+ImageMagick). The walk, trot and stalk are computed from limb movement rather than posed by hand, so
+a paw on the ground never slides. `art/GAIT.md` describes the gaits and cites the public-domain
+reference photographs we checked them against. The shader (`src/pointer-cat.wgsl`) runs the cat's
+behavior and picks each frame.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
