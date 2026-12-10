@@ -1,6 +1,6 @@
 // Browser proof of SolidCat, the web app: it loads, its title says SolidCat, the cat tree is the default
 // view navigator and the Cube can be chosen, the SolidCat theme is in use, the page makes no request to any
-// other site and logs no console errors. Shots: solidcat-{en,de}-start.png and solidcat-{en,de}-tree-200.png.
+// other site and logs no console errors. Shots go to the supplied evidence directory.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -35,17 +35,25 @@ async function session(locale) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    const panics = [];
+    page.on('console', message => { if (message.text().includes('panicked at')) panics.push(message.text().split('\n\nStack')[0]); });
+    const alive = () => assert(errors.length === 0 && panics.length === 0, `the app stopped: ${panics[0] ?? errors[0]}`);
     await page.goto(url);
     await page.waitForFunction(() => window.solidcraft, null, { timeout: 120000 });
     await page.waitForTimeout(8000);
     const call = async (method, params) => {
-      const reply = await page.evaluate(([m, p]) => window.solidcraft.request(m, p).then(r => ({ ok: r }), e => ({ error: String(e) })), [method, params]);
+      alive();
+      const reply = await page.evaluate(([m, p]) => Promise.race([
+        window.solidcraft.request(m, p).then(r => ({ ok: r }), e => ({ error: String(e) })),
+        new Promise(done => setTimeout(() => done({ error: 'no answer in 45 s' }), 45000)),
+      ]), [method, params]);
+      alive();
       assert(!reply.error, `${method}: ${reply.error}`);
       return typeof reply.ok === 'string' ? (() => { try { return JSON.parse(reply.ok); } catch { return reply.ok; } })() : reply.ok;
     };
     // Our screenshots never show the Donate and Discord pills; view changes glide, so tests wait for them.
     await call('ui.prefs', { show_donate_button: false, show_discord_button: false });
-    const shown = handle => page.evaluate(h => window.solidcraft.request('ui.at', { handle: h }).then(p => p != null, () => false), handle);
+    const shown = async handle => (await call('ui.at', { handle })) != null;
     const at = async handle => { const p = await call('ui.at', { handle }); return Array.isArray(p) ? p : JSON.parse(p); };
     const click = async (handle, button) => {
       const [x, y] = await at(handle);
@@ -74,6 +82,11 @@ async function session(locale) {
         last = now;
       }
       return last;
+    };
+    const shot = async name => {
+      const path = resolve(directory, `solidcat-${short}-${name}.png`);
+      await page.screenshot({ path });
+      shots.push(path);
     };
     const navShot = async name => {
       const handles = await call('ui.handles', { prefix: 'cat_nav:' });
@@ -104,6 +117,49 @@ async function session(locale) {
     });
     await call('ui.click', { x: 800, y: 720 });
     await page.waitForTimeout(1500);
+    await step('a Start sample opens', async () => {
+      await click('titlebar:home');
+      assert(await waitFor('home:start'), 'Start entry shown');
+      await click('home:start');
+      assert(await waitFor('home:sample:0'), 'first sample card shown');
+      await click('home:sample:0');
+      const design = await call('document.inspect', {});
+      assert(design.bodies?.length > 0, 'the sample opened with bodies');
+      await call('ui.inspect', {});
+      await shot('sample');
+    });
+    await step('a search with no match', async () => {
+      assert(await waitFor('browser:search'), 'Browser search field shown');
+      await click('browser:search');
+      await call('ui.text', { text: 'zzzzsolidcatnomatch987654321' });
+      try {
+        assert(await waitFor('browser:search:end'), 'no-match results shown');
+        await shot('search-none');
+        steps.push('cat.search_none text SKIPPED: control API exposes handles, not rendered label text');
+      } finally { await click('browser:search:end'); }
+    });
+    await step('nothing selected says so the cat way', async () => {
+      await call('engine.execute', { command: 'file.new', params: { name: 'Selection' } });
+      await call('engine.execute', { command: 'form.prototype.create', params: { primitive: 'box' } });
+      await call('engine.execute', { command: 'select.clear', params: {} });
+      assert(await waitFor('forms_selection_summary'), 'selection summary shown');
+      const inspected = await call('ui.inspect', {});
+      assert.deepEqual(inspected.forms_prototype.elements, [], 'no form elements selected');
+      await shot('selection-empty');
+      steps.push('cat.selection_empty text SKIPPED: control API exposes handles, not rendered label text');
+      await click('forms_cancel');
+    });
+    await step('the paw pointer can be switched on', async () => {
+      try {
+        await call('ui.prefs', { cat_paw_pointer: true });
+        assert.equal((await call('ui.prefs', {})).cat_paw_pointer, true);
+        await call('ui.move', { x: 800, y: 450 });
+        await page.waitForTimeout(700);
+        await shot('paw-pointer');
+      } finally { await call('ui.prefs', { cat_paw_pointer: false }); }
+    });
+    // visit_now is only called by Rust tests; no control request or handle opens the card.
+    steps.push('Purrcy SKIPPED: no test-friendly control request or opening handle');
     await step('cat tree is the default navigator', async () => {
       await call('engine.execute', { command: 'file.new', params: { name: de ? 'Kugel' : 'Sphere' } });
       await call('engine.execute', { command: 'solid.sphere', params: { body_name: 'Ball', radius: 10, center: [0, 0, 10] } });
@@ -145,9 +201,14 @@ async function session(locale) {
     await step('nothing left the page', async () => {
       assert.deepEqual(outside, [], 'requests to other sites');
     });
-    const result = { locale, steps, shots, outside, errors };
+    const expectedText = {
+      selection: de ? 'Nichts ausgewählt. Klicke auf eine Fläche, Kante oder einen Körper. Die Katze kann warten.' : 'Nothing selected. Click a face, edge or body. The cat can wait.',
+      search: de ? 'Nichts gefunden. Die Katze hat auch unterm Sofa nachgesehen. Versuch es mit weniger Wörtern.' : 'No match. The cat looked under the sofa too. Try fewer words.',
+    };
+    const result = { locale, steps, shots, expectedText, outside, errors, panics };
     writeFileSync(resolve(directory, `solidcat-${short}.json`), JSON.stringify(result, null, 2));
     assert.deepEqual(steps.filter(s => s.includes('FAILED')), [], `${locale}: every step works`);
+    alive();
     assert.deepEqual(errors, [], `${locale}: console errors`);
     return result;
   } finally { await browser.close(); }
