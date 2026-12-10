@@ -59,7 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check Oxford commas throughout the site repository
-        run: python3 scripts/oxford-check.py
+        run: |
+          python3 scripts/oxford-check.py
+          python3 scripts/day-contrast.py
       - name: Find the latest SolidCraft release and the live site's
         id: release
         env:

@@ -142,6 +142,28 @@ async function session(locale) {
       await click(item);
       assert(await waitFor('cat_cube:on'), 'the cube navigator is drawn');
     });
+    if (!de) await step('all four day backgrounds can be selected', async () => {
+      const before = await call('ui.prefs', {});
+      try {
+        for (const [slug, id] of [
+          ['cream', 'solidcat'], ['peach', 'solidcat-peach'],
+          ['apricot', 'solidcat-apricot'], ['orange', 'solidcat-orange'],
+        ]) {
+          // Use the same persisted fields as Preferences > Appearance's theme browser.
+          await call('ui.prefs', { theme: id, theme_day: id });
+          await page.waitForTimeout(1500);
+          const prefs = await call('ui.prefs', {});
+          assert.equal(prefs.theme, id);
+          assert.equal(prefs.theme_day, id);
+          assert.equal(prefs.theme_night, before.theme_night);
+          const path = resolve(directory, `solidcat-day-${slug}.png`);
+          await page.screenshot({ path });
+          shots.push(path);
+        }
+      } finally {
+        await call('ui.prefs', { theme: before.theme, theme_day: before.theme_day });
+      }
+    });
     await step('nothing left the page', async () => {
       assert.deepEqual(outside, [], 'requests to other sites');
     });

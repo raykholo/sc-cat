@@ -13,6 +13,18 @@
       "source": "day.json"
     },
     {
+      "id": "day-peach",
+      "source": "day-peach.json"
+    },
+    {
+      "id": "day-apricot",
+      "source": "day-apricot.json"
+    },
+    {
+      "id": "day-orange",
+      "source": "day-orange.json"
+    },
+    {
       "id": "night",
       "source": "night.json"
     }

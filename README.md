@@ -69,3 +69,17 @@ tagged releases of this repository.
 
 It is built on [SolidCraft](https://github.com/tangency-labs/solidcraft), free and open source; we add the cat
 and change nothing else.
+
+Day backgrounds are chosen in Preferences > Appearance's existing theme browser:
+SolidCat (cream), SolidCat, soft peach, SolidCat, apricot, or SolidCat, bold orange.
+When following the system appearance, select the Day slot first. The choice is saved
+with the appearance preferences; the Night slot keeps its existing theme.
+The plugin package also offers these palettes under their SolidCat names.
+
+`FORK.patch` adds the three palettes to the app's embedded themes, enabled only for
+SolidCat builds. Apply it to the SolidCraft fork's `cat` branch before building the
+site: browser builds use embedded themes rather than reading plugin theme files
+from disk. Cream remains the default day theme. The site browser proof records
+`solidcat-day-{cream,peach,apricot,orange}.png` in the existing evidence upload.
+Run `python3 scripts/day-contrast.py` to check the four palettes' text and accent
+contrast against their panels.

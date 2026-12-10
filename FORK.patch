@@ -1,0 +1,95 @@
+--- /dev/null
++++ b/crates/look/themes/solidcat-peach.json
+@@ -0,0 +1,21 @@
++{
++  "format": "solidcraft-theme/1",
++  "name": "SolidCat, soft peach",
++  "base": "light",
++  "colors": {
++    "panel": "#fde3c6",
++    "viewport_top": "#fff2e3",
++    "viewport_bottom": "#f8c592",
++    "text": "#3a2210",
++    "accent": "#b4520f"
++  },
++  "radii": {
++    "radius_sm": 5,
++    "radius_md": 8,
++    "radius_lg": 10,
++    "radius_xl": 12,
++    "control_radius": 8,
++    "sketch_mode_radius": 8
++  },
++  "provenance": "SolidCat day background palette."
++}
+--- /dev/null
++++ b/crates/look/themes/solidcat-apricot.json
+@@ -0,0 +1,21 @@
++{
++  "format": "solidcraft-theme/1",
++  "name": "SolidCat, apricot",
++  "base": "light",
++  "colors": {
++    "panel": "#fbcf9b",
++    "viewport_top": "#ffe3c2",
++    "viewport_bottom": "#f2a157",
++    "text": "#2e1a08",
++    "accent": "#8a3a05"
++  },
++  "radii": {
++    "radius_sm": 5,
++    "radius_md": 8,
++    "radius_lg": 10,
++    "radius_xl": 12,
++    "control_radius": 8,
++    "sketch_mode_radius": 8
++  },
++  "provenance": "SolidCat day background palette."
++}
+--- /dev/null
++++ b/crates/look/themes/solidcat-orange.json
+@@ -0,0 +1,21 @@
++{
++  "format": "solidcraft-theme/1",
++  "name": "SolidCat, bold orange",
++  "base": "light",
++  "colors": {
++    "panel": "#f2893a",
++    "viewport_top": "#ffad66",
++    "viewport_bottom": "#e46d1b",
++    "text": "#241203",
++    "accent": "#5a2400"
++  },
++  "radii": {
++    "radius_sm": 5,
++    "radius_md": 8,
++    "radius_lg": 10,
++    "radius_xl": 12,
++    "control_radius": 8,
++    "sketch_mode_radius": 8
++  },
++  "provenance": "SolidCat day background palette."
++}
+--- a/crates/look/build.rs
++++ b/crates/look/build.rs
+@@ -178,2 +178,5 @@
+             .ok_or_else(|| format!("{}: missing provenance", path.display()))?;
++        if matches!(id, "solidcat-peach" | "solidcat-apricot" | "solidcat-orange") {
++            out += "    #[cfg(feature = \"solidcat\")]\n";
++        }
+         out += &format!("    ({id:?}, include_str!({:?})), // {}\n", path.display().to_string(), provenance.trim());
+--- a/crates/look/Cargo.toml
++++ b/crates/look/Cargo.toml
+@@ -11,2 +11,5 @@
+ workspace = true
++
++[features]
++solidcat = []
+ 
+--- a/crates/ui-egui/Cargo.toml
++++ b/crates/ui-egui/Cargo.toml
+@@ -33,3 +33,3 @@
+ # SolidCat: SolidCraft with a cat. The cat edition under its own name and the orange cat theme.
+-solidcat = ["cat"]
++solidcat = ["cat", "solidcraft-look/solidcat"]
+ 
