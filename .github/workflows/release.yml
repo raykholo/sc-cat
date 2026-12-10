@@ -31,6 +31,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # Upstream's packaging scripts name the bundles SolidCat and use its icons.
+  SOLIDCRAFT_EDITION: solidcat
 
 jobs:
   prepare:
