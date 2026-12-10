@@ -165,26 +165,28 @@ async function session(locale) {
         await call('ui.prefs', { theme: before.theme, theme_day: before.theme_day });
       }
     });
-    if (!de) await step('background moods preserve the design', async () => {
+    if (!de) await step('fixed cat energy levels preserve the design', async () => {
       const prefs = await call('ui.prefs', {});
-      const design = async () => JSON.stringify(await call('engine.execute', { command: 'document.export', params: {} }));
+      const design = async () => JSON.stringify(await call('document.export', {}));
       const before = await design();
       try {
-        for (const [slug, id] of [['cream', 'solidcat'], ['peach', 'solidcat-peach'], ['apricot', 'solidcat-apricot'], ['orange', 'solidcat-orange']]) {
-          await call('ui.prefs', { cat_matches_background: true, theme: id, theme_day: id });
-          const frames = resolve(directory, `mood-${slug}`);
+        for (const slug of ['calm', 'playful', 'zoomies', 'chaos']) {
+          await call('ui.prefs', { cat_energy: slug });
+          assert.equal((await call('ui.prefs', {})).cat_energy, slug);
+          const frames = resolve(directory, `energy-${slug}`);
           mkdirSync(frames, { recursive: true });
           for (let frame = 0; frame < 48; frame++) {
-            await page.waitForTimeout(125);
+            await call('ui.move', { x: 800 + Math.sin(frame / 8) * 20, y: 820 });
+            await page.waitForTimeout(250);
             await page.screenshot({ path: resolve(frames, `${String(frame).padStart(3, '0')}.png`) });
           }
-          const gif = resolve(directory, `solidcat-mood-${slug}.gif`);
-          execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', resolve(frames, '%03d.png'), '-filter_complex', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', gif], { stdio: 'pipe' });
+          const gif = resolve(directory, `solidcat-energy-${slug}.gif`);
+          execFileSync('ffmpeg', ['-y', '-framerate', '4', '-i', resolve(frames, '%03d.png'), '-filter_complex', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', gif], { stdio: 'pipe' });
           shots.push(gif);
           assert.equal(await design(), before, `${slug}: design bytes unchanged`);
         }
       } finally {
-        await call('ui.prefs', { cat_matches_background: prefs.cat_matches_background, theme: prefs.theme, theme_day: prefs.theme_day });
+        await call('ui.prefs', { cat_energy: prefs.cat_energy, theme: prefs.theme, theme_day: prefs.theme_day });
       }
     });
     await step('nothing left the page' , async () => {

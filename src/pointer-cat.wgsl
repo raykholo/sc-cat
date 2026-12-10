@@ -5,7 +5,7 @@
 //   3: pounce/approach start x (normalized), target x (normalized), visit seed, pointer reaction (0 pounce, 1 walk over)
 // Modes: 0 hidden, 1 walk, 2 sit, 3 nap, 4 get up, 5 leave, 6 flee (trot), 7 walk over to the pointer,
 //        8 watch the pointer, 9 pounce (notice, crouch, wiggle, launch, flight, landing, settle),
-//        10 loaf, 11 groom, 12 stretch, 13 stalk (a rare hunt of nothing in particular).
+//        10 loaf, 11 groom, 12 stretch, 13 stalk (a rare hunt of nothing in particular), 14 zoomies.
 // The pointer, resting low in an empty view: the cat sits and watches it (ears, tail), then either a
 // short pounce or a plain walk over; once a visit.
 // A visit: walk in (sometimes to a spot beside a panel edge) -> sit -> groom, loaf, or stretch in turns ->
@@ -13,7 +13,7 @@
 // it gives an occasional slow blink while it sits or loafs; those are chosen when drawing.
 // Walking, trotting, and stalking pick the frame from the distance traveled, so a planted paw
 // stays put on the ground at any speed, size, or frame rate.
-// The host supplies the chosen background's energy in settings.y. Reduced motion wins.
+// The host supplies the Cat energy in settings.y. Reduced motion wins.
 fn energy() -> f32 { return select(clamp(sc.settings.y,0.0,3.0),0.0,sc.reduced_motion > 0.5); }
 fn ring(stamp: f32) -> f32 { return (sc.time % 128.0 - stamp*128.0 + 128.0) % 128.0; }
 fn stamp_ago(seconds: f32) -> f32 { return ((sc.time - seconds) % 128.0 + 128.0) % 128.0 / 128.0; }
@@ -87,6 +87,15 @@ fn state(px: ScStatePixel) -> vec4<f32> {
     let afar = length(pointer-vec2<f32>(x,cat_y()+s.y*0.5)) >= 240.0;
     if ((mode == 2.0 || mode == 10.0) && inside && afar && abs(pointer.x-x) > s.x*0.35) { face = select(-1.0,1.0,pointer.x >= x); }
     let r = rnd(4.0);
+    // Zoomies reuse the trot atlas, with short alternating dashes in a free strip.
+    if (e >= 2.0 && mode == 2.0 && age > 4.0/e && free_at(x+face*s.x*0.6)) { mode = 14.0; jump.w = face; }
+    if (mode == 14.0 && b.y == mode) {
+        let direction = select(jump.w,-jump.w,u32(age*e)%2u == 1u);
+        let next = x+direction*RUN_SPEED*pace*k*dt;
+        if (free_at(next)) { x = next; face = direction; }
+        else { jump.w = -jump.w; face = -direction; }
+        if (age > 2.0+e || e < 2.0) { mode = 2.0; }
+    }
     if (mode == 2.0 && b.y == mode && age > (6.0+4.0*jump.z)/(1.0+e)) {
         let prey = x+face*s.x*1.5;
         if (visit > 30.0) { mode = 10.0; }
@@ -94,15 +103,6 @@ fn state(px: ScStatePixel) -> vec4<f32> {
         else if (r < 0.4) { mode = 11.0; }
         else if (r < 0.75) { mode = 10.0; }
         else { mode = 12.0; }
-    }
-    // Zoomies reuse the trot atlas, with short alternating dashes in a free strip.
-    if (e >= 2.0 && mode == 2.0 && age > 4.0/e && free_at(x+face*s.x*0.6)) { mode = 14.0; jump.w = face; }
-    if (mode == 14.0) {
-        let direction = select(jump.w,-jump.w,u32(age*e)%2u == 1u);
-        let next = x+direction*RUN_SPEED*pace*k*dt;
-        if (free_at(next)) { x = next; face = direction; }
-        else { face = -direction; }
-        if (age > 2.0+e || e < 2.0) { mode = 2.0; }
     }
     if (mode == 11.0 && b.y == mode && age >= groom_len()) { mode = select(2.0,10.0,r < 0.5); }
     if (mode == 10.0 && b.y == mode && age > 8.0+6.0*jump.z) {

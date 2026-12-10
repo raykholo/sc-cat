@@ -95,120 +95,142 @@
 
 --- a/crates/ui-egui/src/prefs/fields/appearance.rs
 +++ b/crates/ui-egui/src/prefs/fields/appearance.rs
-@@ -23,6 +23,7 @@
-             /// built-in one (`gruvbox-dark`, …) or one of `custom_themes` (#2255).
-             theme: String = crate::edition::DEFAULT_THEME.into(), PAGE_APPEARANCE;
+@@ -25,2 +25,3 @@
              /// Theme used when the operating system is light; unknown ids resolve to Light.
-+            cat_matches_background: bool = false, PAGE_APPEARANCE => check_id("cat.prefs.matches_background");
++            cat_energy: String = "calm".into(), PAGE_APPEARANCE;
              theme_day: String = crate::edition::DEFAULT_THEME_DAY.into(), PAGE_APPEARANCE;
-             /// Desktop: a `solidcraft-theme/1` file another tool writes, followed as the theme and
-             /// reloaded when it changes (#7573). Empty (the default): no file is followed.
 --- a/crates/ui-egui/src/prefs/interface.rs
 +++ b/crates/ui-egui/src/prefs/interface.rs
-@@ -92,6 +92,9 @@
-         }
-     }
+@@ -94,2 +94,18 @@
      fn theme_rows(&mut self, ui: &mut egui::Ui) {
 +        if crate::edition::SOLIDCAT {
-+            setting::cat_matches_background(self, ui);
++            ui.horizontal(|ui| {
++                ui.label(self.tr("cat.prefs.energy"));
++                let choices = [("calm", "cat.energy.calm"), ("playful", "cat.energy.playful"),
++                    ("zoomies", "cat.energy.zoomies"), ("chaos", "cat.energy.chaos"),
++                    ("background", "cat.energy.background")];
++                let key = choices.iter().find(|(id, _)| *id == self.preferences.cat_energy)
++                    .map_or("cat.energy.calm", |(_, key)| *key);
++                egui::ComboBox::from_id_salt("cat_energy").selected_text(self.tr(key)).show_ui(ui, |ui| {
++                    for (id, key) in choices {
++                        let label = self.tr(key).to_owned();
++                        ui.selectable_value(&mut self.preferences.cat_energy, id.into(), label);
++                    }
++                });
++            });
 +        }
          theme_options_row(self, ui);
-     }
-     /// The theme options row edits a theme's options, so the browser badges the themes with some.
 --- a/assets/locales/pending/cat-helper.json
 +++ b/assets/locales/pending/cat-helper.json
-@@ -9,6 +9,7 @@
-     "cat.prefs.group": "Cat",
-     "cat.prefs.helper": "Cat helper",
+@@ -11,2 +11,8 @@
      "cat.prefs.helper_help": "Purrcy, the cat helper, comes when you start SolidCat for the first time and then at most once a run, after the window has been left alone for a couple of minutes. She never comes over a dialog or while a command runs. Off removes her for good.",
-+    "cat.prefs.matches_background": "Cat matches the background",
++    "cat.prefs.energy": "Cat energy",
++    "cat.energy.calm": "Calm",
++    "cat.energy.playful": "Playful",
++    "cat.energy.zoomies": "Zoomies",
++    "cat.energy.chaos": "Chaos",
++    "cat.energy.background": "Match the background",
      "cat.prefs.night_naps": "Night naps",
-     "cat.prefs.paw_prints": "Paw prints",
-     "cat.prefs.react_when_refused": "React when a command is refused",
-@@ -25,6 +26,7 @@
-     "cat.prefs.group": "Katze",
-     "cat.prefs.helper": "Katzenhelfer",
+@@ -27,2 +33,8 @@
      "cat.prefs.helper_help": "Purrcy, der Katzenhelfer, kommt beim ersten Start von SolidCat und danach höchstens einmal pro Start, wenn das Fenster ein paar Minuten in Ruhe gelassen wurde. Sie kommt nie über einen Dialog oder während ein Befehl läuft. Aus nimmt sie für immer weg.",
-+    "cat.prefs.matches_background": "Katze passt sich dem Hintergrund an",
++    "cat.prefs.energy": "Katzenenergie",
++    "cat.energy.calm": "Ruhig",
++    "cat.energy.playful": "Verspielt",
++    "cat.energy.zoomies": "Flitzanfälle",
++    "cat.energy.chaos": "Chaos",
++    "cat.energy.background": "An den Hintergrund anpassen",
      "cat.prefs.night_naps": "Nachtschlaf",
-     "cat.prefs.paw_prints": "Pfotenabdrücke",
-     "cat.prefs.react_when_refused": "Reagieren, wenn ein Befehl abgelehnt wird",
 --- a/crates/ui-egui/src/cat_signals.rs
 +++ b/crates/ui-egui/src/cat_signals.rs
-@@ -167,7 +167,30 @@
-     let now = crate::now_ms();
-     let offset = app.cat_signals.utc_offset_minutes.or_else(machine_offset_minutes).unwrap_or(0);
+@@ -169,3 +169,41 @@
      let hour = local_hour(now, offset);
 -    values(&app.cat_tree.anchors, &app.cat_signals, now / 1000.0, hour, mask_of(app))
 +    let mut v = values(&app.cat_tree.anchors, &app.cat_signals, now / 1000.0, hour, mask_of(app));
-+    v[15] = background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++    v[15] = effective_energy(app);
 +    v
 +}
 +
-+/// One visual energy value; unknown themes and the night palette stay calm.
-+pub fn background_energy(enabled: bool, theme: &str, reduced: bool) -> f32 {
-+    if !enabled || reduced { return 0.0; }
-+    match theme {
-+        "solidcat-peach" => 1.0,
-+        "solidcat-apricot" => 2.0,
-+        "solidcat-orange" => 3.0,
++/// The single visual energy value shared by the overlay and sketch label paint.
++pub fn effective_energy(app: &crate::SolveApp) -> f32 {
++    let reduced = app.panel_runtime().is_some_and(|r| r.environment().motion == crate::panel_runtime::Motion::Reduced);
++    energy(&app.preferences.cat_energy, &app.preferences.theme, reduced)
++}
++
++pub fn energy(setting: &str, theme: &str, reduced: bool) -> f32 {
++    if reduced { return 0.0; }
++    match setting {
++        "playful" => 1.0,
++        "zoomies" => 2.0,
++        "chaos" => 3.0,
++        "background" => match theme {
++            "solidcat-peach" => 1.0,
++            "solidcat-apricot" => 2.0,
++            "solidcat-orange" => 3.0,
++            _ => 0.0,
++        },
 +        _ => 0.0,
 +    }
 +}
 +
 +#[cfg(test)]
 +#[test]
-+fn background_energy_is_opt_in() {
-+    for (id, energy) in [("solidcat", 0.0), ("solidcat-peach", 1.0), ("solidcat-apricot", 2.0), ("solidcat-orange", 3.0), ("solidcat-dark", 0.0)] {
-+        assert_eq!(background_energy(true, id, false), energy);
-+        assert_eq!(background_energy(false, id, false), 0.0);
-+        assert_eq!(background_energy(true, id, true), 0.0);
++fn cat_energy_levels_and_reduced_motion() {
++    for (theme, expected) in [("solidcat", 0.0), ("solidcat-peach", 1.0),
++        ("solidcat-apricot", 2.0), ("solidcat-orange", 3.0), ("solidcat-dark", 0.0)] {
++        assert_eq!(energy("background", theme, false), expected);
++        for (setting, level) in [("calm", 0.0), ("playful", 1.0), ("zoomies", 2.0), ("chaos", 3.0)] {
++            assert_eq!(energy(setting, theme, false), level);
++            assert_eq!(energy(setting, theme, true), 0.0);
++        }
++        assert_eq!(energy("background", theme, true), 0.0);
 +    }
  }
-
- /// Every frame, where the navigator is drawn: the camera's yaw, and where the error message is.
 --- a/crates/ui-egui/src/plugin_shaders.rs
 +++ b/crates/ui-egui/src/plugin_shaders.rs
-@@ -377,7 +377,11 @@
-     } else {
-         0.0
+@@ -379,3 +379,7 @@
      };
 -    let settings = settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    let mut settings = settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    #[cfg(feature = "cat")]
 +    if active.key == "solidcat/pointer-cat" {
-+        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++        settings[1] = crate::cat_signals::effective_energy(app);
 +    }
      // The input clock, not the frame: windows count their frames apart, and several views draw
-     // in one frame.
-     let now = ctx.input(|i| i.time);
 --- a/crates/ui-egui/src/plugin_panels.rs
 +++ b/crates/ui-egui/src/plugin_panels.rs
-@@ -121,7 +121,11 @@
-     let ppp = ctx.pixels_per_point();
-     let window = ctx.content_rect().size() * ppp;
+@@ -123,3 +123,7 @@
      let size = [window.x.round().max(1.0) as u32, window.y.round().max(1.0) as u32];
 -    let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    let mut settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    #[cfg(feature = "cat")]
 +    if active.key == "solidcat/pointer-cat" {
-+        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++        settings[1] = crate::cat_signals::effective_energy(app);
 +    }
      let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &solidcraft_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
-     app.blur.set_panel_hook_globals(&bytes);
- }
 --- a/crates/ui-egui/src/plugin_tint.rs
 +++ b/crates/ui-egui/src/plugin_tint.rs
-@@ -166,7 +166,11 @@
-     let Some(rs) = app.plugin_tint.render.clone() else { return };
-     let Some(active) = app.plugin_tint.active.as_ref() else { return };
+@@ -168,3 +168,7 @@
      let t = solidcraft_theme::Tokens::get();
 -    let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    let mut settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
 +    #[cfg(feature = "cat")]
 +    if active.key == "solidcat/pointer-cat" {
-+        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++        settings[1] = crate::cat_signals::effective_energy(app);
 +    }
      let mut texture = app.plugin_tint.panels.take();
-     panels(ctx, &crate::ui_surfaces::fills(&t), &mut texture);
-     app.plugin_tint.panels = texture;
+--- a/crates/ui-egui/src/dim_view.rs
++++ b/crates/ui-egui/src/dim_view.rs
+@@ -1973,3 +1973,12 @@
+         painter.rect_filled(r, tk.radius_sm / 2, tk.viewport_top.gamma_multiply(0.85));
+-        painter.galley(r.min + vec2(3.0, 1.0), galley, col);
++        // Only the glyph drawing tilts; layout, picking, and the sketch stay unchanged.
++        let mut text = egui::epaint::TextShape::new(r.min + vec2(3.0, 1.0), galley, col);
++        #[cfg(feature = "cat")]
++        if crate::cat_signals::effective_energy(app) >= 3.0 && placed.len() == 1 {
++            let phase = ui.input(|i| i.time).rem_euclid(23.0) as f32;
++            if phase < 1.5 {
++                text.angle = 0.14 * (std::f32::consts::PI * phase / 1.5).sin();
++            }
++        }
++        painter.add(Shape::Text(text));
+         if matches!(frame, DimFrame::ArcLength { .. }) {

@@ -83,3 +83,10 @@ from disk. Cream remains the default day theme. The site browser proof records
 `solidcat-day-{cream,peach,apricot,orange}.png` in the existing evidence upload.
 Run `python3 scripts/day-contrast.py` to check the four palettes' text and accent
 contrast against their panels.
+
+Preferences > Appearance also offers Cat energy: Calm (the default), Playful,
+Zoomies, Chaos, or Match the background. Fixed levels work with any theme.
+Reduced motion always uses Calm. Matching uses cream, soft peach, apricot,
+and bold orange in increasing energy order; night stays Calm.
+The browser proof records `solidcat-energy-{calm,playful,zoomies,chaos}.gif`
+and compares exported design bytes before and after each clip.

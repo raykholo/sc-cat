@@ -107,9 +107,19 @@ planted paws still don't slide; the body's bob and the tail carry the motion.
 
 ## Zoomies (state 14)
 
-The background energy is one number from 0 to 3 in settings.y. Zero retains the
+Cat energy is one number from 0 to 3 in settings.y. Zero retains the
 original timers and speeds; reduced motion always reads zero. Energy shortens
 rest and return timers, speeds up walking, and increases pointer pounces.
 At energy 2 or 3, a brief zoomie alternates short dashes using the existing trot
 atlas and its distance-based frame selection. Each step checks the free strip.
 No repaint source is added; the overlay keeps its existing scheduling.
+
+Cat energy defaults to Calm. Playful, Zoomies, and Chaos use the same timers
+and speeds with energy 1, 2, and 3. Match the background maps cream to 0,
+soft peach to 1, apricot to 2, and bold orange to 3; night stays at 0.
+Fixed levels also work at night. State 14 precedes the resting timer so every
+eligible zoomie can start, and reverses at a blocked step. Chaos changes dash
+direction three times a second. One sketch dimension label briefly tilts on
+existing frames every 23 seconds, then returns upright. Only the text shape
+rotates; picking, layout, and document data stay unchanged. Reduced motion
+suppresses the tilt. This drawing adds no repaint requests.
