@@ -4,7 +4,7 @@ import re, sys
 page = sys.argv[1]
 URL = "https://raykholo.github.io/solidcat/"
 TITLE = "SolidCat: SolidCraft with a cat"
-DESC = "SolidCraft with a cat: the cat navigator, a cat theme and a ginger cat who visits. The real SolidCraft runs in your browser."
+DESC = "SolidCraft with a cat: the cat navigator, a cat theme, and a ginger cat who visits. The real SolidCraft runs in your browser."
 IMG = URL + "og.png"
 ALT = "SolidCat: SolidCraft with a cat"
 tags = {

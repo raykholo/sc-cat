@@ -2,10 +2,10 @@
 """Draw the Cat chases mouse sprites: one SVG per frame from a simple anatomical rig, then a PNG atlas.
 
 Original drawing, CC0-1.0. Units are points in a 170 x 110 cell; the ground is at y = 104.
-The walk, trot and stalk are computed from limb kinematics (see art/GAIT.md): every planted paw
+The walk, trot, and stalk are computed from limb kinematics (see art/GAIT.md): every planted paw
 moves back through the cell at exactly the animation's ground speed, which atlas-layout.json states
 (speed, frames, fps) and the checks at the top of main() assert.
-Frame order, counts and fps come from art/atlas-layout.json.
+Frame order, counts, and fps come from art/atlas-layout.json.
 usage: make_cat.py OUTDIR   (writes OUTDIR/frames/*.svg, *.png and OUTDIR/cat-atlas.png)
 """
 import json, math, os, subprocess, sys

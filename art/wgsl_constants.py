@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Print the WGSL constants for the atlas layout (art/atlas-layout.json): cell size, columns, and for
-each animation its first cell, frame count and fps; for the distance-locked gaits also the ground speed
+each animation its first cell, frame count, and fps; for the distance-locked gaits also the ground speed
 and the stride, in cell points at size 1.  build.sh puts these in front of each shader."""
 import json
 from pathlib import Path

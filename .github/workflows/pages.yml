@@ -7,11 +7,9 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [".github/workflows/pages.yml", "site/**"]
   # A pull request builds and checks everything (tests, the browser check) but never deploys or opens an issue.
   pull_request:
     branches: [main]
-    paths: [".github/workflows/pages.yml", "site/**"]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -55,6 +53,9 @@ jobs:
       skip: ${{ steps.release.outputs.skip }}
     timeout-minutes: 330
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Oxford commas throughout the site repository
+        run: python3 scripts/oxford-check.py
       - name: Find the latest SolidCraft release and the live site's
         id: release
         env:
@@ -141,6 +142,14 @@ jobs:
           fi
           echo "tag=$built_tag" >> "$GITHUB_OUTPUT"
           echo "fallback=$fallback" >> "$GITHUB_OUTPUT"
+      - name: Check Oxford commas in the applied app
+        if: steps.release.outputs.skip != 'true'
+        env:
+          BASE_REF: ${{ steps.apply.outputs.tag }}
+        run: |
+          if [ -f scripts/oxford-check.py ]; then
+            python3 scripts/oxford-check.py "$BASE_REF"
+          fi
       - uses: dtolnay/rust-toolchain@1.99.1
         if: steps.release.outputs.skip != 'true'
         with:
@@ -208,8 +217,8 @@ jobs:
         if: steps.release.outputs.skip != 'true'
         with:
           node-version: 22
-      # The page loads, the title says SolidCat, the cat tree is the default navigator and the cube can be
-      # chosen, the SolidCat theme is in use, nothing leaves the page and there are no console errors (EN and DE).
+      # The page loads, the title says SolidCat, the cat tree is the default navigator, and the cube can be
+      # chosen, the SolidCat theme is in use, nothing leaves the page, and there are no console errors (EN and DE).
       - name: SolidCat loads, with the cat tree and the SolidCat theme (EN and DE)
         if: steps.release.outputs.skip != 'true'
         working-directory: site-repo/site/tests
