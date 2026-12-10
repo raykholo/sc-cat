@@ -22,6 +22,10 @@ on:
         description: "Deploy the build (disable to inspect the Pages artifact only)"
         type: boolean
         default: true
+      quick:
+        description: "Skip the cargo unit tests (the web build and the browser checks still gate the deploy)"
+        type: boolean
+        default: false
       branch:
         description: "raykholo/solidcraft branch to apply (try a rebased branch before it becomes cat)"
         type: string
@@ -157,7 +161,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         if: steps.release.outputs.skip != 'true'
       - name: Test SolidCat with the features enabled
-        if: steps.release.outputs.skip != 'true'
+        if: steps.release.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.quick)
         run: |
           cargo test --profile ci --locked -p solidcraft-ui-egui --features cat --lib cat
           cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib edition
