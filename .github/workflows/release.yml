@@ -1,0 +1,204 @@
+name: Release
+
+# Desktop builds of SolidCat (SolidCraft built with the `solidcat` feature), for a v* tag on this repo:
+#   Linux x86_64    AppImage
+#   Windows x64     .msi and a portable .zip
+#   macOS arm64     .dmg (not signed or notarised)
+# Each job takes the newest public SolidCraft release (or the one dispatched), cherry-picks the cat branch of
+# raykholo/solidcraft onto it (site/apply.sh) and runs upstream's own packaging scripts. A tag push attaches
+# everything to a GitHub release of the same name here; a manual run only keeps the files as workflow artifacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      solidcraft:
+        description: "SolidCraft release tag to build on (empty: the newest)"
+        type: string
+        default: ""
+      branch:
+        description: "raykholo/solidcraft branch to apply"
+        type: string
+        default: cat
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      date: ${{ steps.release.outputs.date }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.solidcraft }}
+        run: |
+          tag=$REQUESTED
+          [ -n "$tag" ] || tag=$(gh release list -R tangency-labs/solidcraft --exclude-drafts --exclude-pre-releases --limit 1 --json tagName -q '.[0].tagName')
+          [ -n "$tag" ] || { echo "::error::no SolidCraft release found"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "### SolidCat on SolidCraft $tag" >> "$GITHUB_STEP_SUMMARY"
+
+  linux:
+    name: Linux x86_64
+    needs: prepare
+    # The oldest GitHub-hosted image, so the binary only needs glibc >= 2.35.
+    runs-on: ubuntu-22.04
+    env:
+      SOLIDCRAFT_BUILD_DATE: ${{ needs.prepare.outputs.date }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site-repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tangency-labs/solidcraft
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+          path: solidcraft
+      - name: Apply SolidCat
+        working-directory: solidcraft
+        run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils appstream zsync
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: solidcat-linux-x86_64
+          workspaces: solidcraft
+      - name: Build and package (AppImage)
+        working-directory: solidcraft
+        run: packaging/linux/package.sh --formats appimage
+      - name: Check the AppImage
+        working-directory: solidcraft
+        run: |
+          for appimage in dist/release/*.AppImage; do
+            chmod +x "$appimage"
+            APPIMAGE_EXTRACT_AND_RUN=1 "$appimage" --version
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-x86_64
+          path: solidcraft/dist/release/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site-repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tangency-labs/solidcraft
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+          path: solidcraft
+      - name: Apply SolidCat
+        shell: bash
+        working-directory: solidcraft
+        run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: solidcat-windows-x64
+          workspaces: solidcraft
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+      - name: Build and package (msi, portable zip)
+        shell: pwsh
+        working-directory: solidcraft
+        run: ./packaging/windows/package.ps1 -Arch x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-x64
+          path: |
+            solidcraft/dist/release/*.msi
+            solidcraft/dist/release/*-portable.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS arm64
+    needs: prepare
+    runs-on: macos-14
+    env:
+      SOLIDCRAFT_BUILD_DATE: ${{ needs.prepare.outputs.date }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site-repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tangency-labs/solidcraft
+          ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
+          path: solidcraft
+      - name: Apply SolidCat
+        working-directory: solidcraft
+        run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: solidcat-macos-arm64
+          workspaces: solidcraft
+      - name: Build and package (dmg, unsigned)
+        working-directory: solidcraft
+        run: packaging/macos/package.sh --arch aarch64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-arm64
+          path: solidcraft/dist/release/*.dmg
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    needs: [prepare, linux, windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      BASE: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: (cd artifacts && sha256sum -- * | tee SHA256SUMS.txt)
+      - name: Create or update the release
+        working-directory: artifacts
+        run: |
+          notes="SolidCat, SolidCraft with a cat, built on SolidCraft $BASE. The macOS build is not signed: open it with a right-click and Open."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber -- *
+          else
+            gh release create "$TAG" --title "SolidCat $TAG" --notes "$notes" -- *
+          fi

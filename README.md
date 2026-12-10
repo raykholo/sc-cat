@@ -57,3 +57,15 @@ behavior and picks each frame.
 ## License
 
 MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
+
+## The SolidCat app
+
+SolidCat is also a whole build of SolidCraft: our cat navigator (a cat tree for turning the view, with the
+cube beside it), our cat theme in a day and a night version, and the cat itself. Try it in your browser,
+nothing to install: **https://raykholo.github.io/solidcat/**
+
+The page is rebuilt on each new SolidCraft release. Desktop builds for Linux, Windows and macOS come with the
+tagged releases of this repository.
+
+It is built on [SolidCraft](https://github.com/tangency-labs/solidcraft), free and open source; we add the cat
+and change nothing else.
