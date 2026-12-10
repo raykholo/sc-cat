@@ -52,10 +52,14 @@ async function freshColors(colorScheme) {
   try {
     const context = await browser.newContext({ colorScheme, serviceWorkers: 'block', deviceScaleFactor: 1,
       viewport: { width: 1600, height: 900 }, locale: 'en-US' });
-    const outside = [], metrics = [];
+    const outside = [], metrics = [], forbiddenRequests = [];
     const origin = new URL(url).origin;
     context.on('request', request => {
-      if (new URL(request.url()).hostname === 'metrics.solidcraft.io') metrics.push(request.url());
+      const host = new URL(request.url()).hostname.toLowerCase();
+      if (host === 'metrics.solidcraft.io') metrics.push(request.url());
+      if (['ko-fi.com', 'discord.gg', 'discord.com', 'metrics.solidcraft.io'].some(domain => host === domain || host.endsWith(`.${domain}`))) {
+        forbiddenRequests.push(request.url());
+      }
     });
     await context.route('**/*', route => {
       const target = route.request().url();
@@ -105,7 +109,51 @@ async function freshColors(colorScheme) {
           `expected warm charcoal surface: ${detail}`);
       }
     }
-    return { colorScheme, path, samples };
+    const call = async (method, params = {}) => {
+      const reply = await page.evaluate(([m, p]) => window.solidcraft.request(m, p), [method, params]);
+      if (typeof reply !== 'string') return reply;
+      try { return JSON.parse(reply); } catch { return reply; }
+    };
+    const forbiddenText = /ko-fi|donate|discord|usage\s+statistics|telemetry/i;
+    const checkSurface = async surface => {
+      const handles = await call('ui.handles');
+      const inspected = await call('ui.inspect');
+      assert(!forbiddenText.test(JSON.stringify({ handles, inspected })),
+        `${mode}: forbidden text or handle in ${surface}: ${JSON.stringify({ handles, inspected })}`);
+      assert.deepEqual(forbiddenRequests, [], `${mode}: forbidden requests in ${surface}`);
+      assert.deepEqual(outside, [], `${mode}: outside requests in ${surface}`);
+    };
+    const clickLabel = async pattern => {
+      const handles = await call('ui.handles');
+      const handle = handles.find(h => pattern.test(h.handle ?? h.name ?? h.id ?? ''));
+      assert(handle, `${mode}: missing ${pattern}; available: ${JSON.stringify(handles)}`);
+      const position = await call('ui.at', { handle: handle.handle ?? handle.name ?? handle.id });
+      const [x, y] = position;
+      await call('ui.move', { x, y });
+      await page.waitForTimeout(300);
+      await call('ui.click', { x, y });
+      await page.waitForTimeout(700);
+    };
+    await checkSurface('start page');
+    await clickLabel(/(?:^|:)help$/i);
+    await checkSurface('Help menu');
+    await clickLabel(/(?:^|:)(?:[^:]*\.)?about(?: solidcat| solidcraft)?$/i);
+    await checkSurface('About');
+    await call('ui.key', { key: 'Escape' });
+    await page.waitForTimeout(700);
+    // Preferences may be published directly or inside a top-level menu.
+    const preferences = /(?:^|:)(?:[^:]*\.)?preferences(?:\.\.\.|…)?$/i;
+    const hasPreferences = async () => (await call('ui.handles')).some(h => preferences.test(h.handle ?? h.name ?? h.id ?? ''));
+    for (const menu of ['edit', 'file', 'help']) {
+      if (await hasPreferences()) break;
+      await call('ui.key', { key: 'Escape' });
+      const pattern = new RegExp(`(?:^|:)${menu}$`, 'i');
+      const handles = await call('ui.handles');
+      if (handles.some(h => pattern.test(h.handle ?? h.name ?? h.id ?? ''))) await clickLabel(pattern);
+    }
+    await clickLabel(preferences);
+    await checkSurface('Preferences');
+    return { colorScheme, path, samples, forbiddenRequests };
   } finally { await browser.close(); }
 }
 
