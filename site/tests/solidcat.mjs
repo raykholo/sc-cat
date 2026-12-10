@@ -14,6 +14,47 @@ const PI = Math.PI;
 const ISO = { yaw: -PI / 4, pitch: Math.atan(1 / Math.SQRT2) };
 const close = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.03;
 
+// The web loading overlay is dismissed after runner.start, before startup work settles.
+// Published handles come from the previous UI frame; two replies also exercise live logic.
+async function navigateUntilUp(page, profile) {
+  let last = 'navigation not started';
+  let note = 'no console message';
+  const consoleNote = message => { note = message.text().slice(-400); };
+  page.on('console', consoleNote);
+  const within = (work, ms, label) => {
+    let timer;
+    return Promise.race([
+      work,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label)), ms); }),
+    ]).finally(() => clearTimeout(timer));
+  };
+  try {
+    await within((async () => {
+      last = 'waiting for navigation';
+      await page.goto(url, { timeout: 30000 });
+      last = 'document loaded; waiting for the API';
+      await page.waitForFunction(() => typeof window.solidcraft?.request === 'function', null, { timeout: 30000 });
+      last = 'API installed; waiting for loading overlay to disappear';
+      await page.waitForFunction(() => !document.getElementById('solidcraft_loading'), null, { timeout: 30000 });
+      const query = async () => {
+        const reply = await page.evaluate(() => window.solidcraft.request('ui.handles', {}));
+        const handles = typeof reply === 'string' ? JSON.parse(reply) : reply;
+        assert(Array.isArray(handles) && handles.length > 0, `no published UI handles: ${JSON.stringify(handles)}`);
+        return handles.length;
+      };
+      last = 'loading overlay gone; waiting for first UI handle reply';
+      const count = await query();
+      last = `first UI handle reply (${count} handles); waiting for second reply within 2 s`;
+      await within(query(), 2000, 'second UI handle query did not answer within 2 s');
+      last = 'two nonempty UI handle replies received';
+    })(), 30000, 'app did not become responsive within 30 s of navigation');
+  } catch (error) {
+    throw new Error(`${profile}: ${error.message}; last seen: ${last}; console: ${note}`);
+  } finally {
+    page.off('console', consoleNote);
+  }
+}
+
 // Read painted pixels from the captured PNG.
 async function paintedSamples(page, png, points) {
   return page.evaluate(async ({ data, points }) => {
@@ -68,9 +109,7 @@ async function freshColors(colorScheme) {
       return route.abort();
     });
     const page = await context.newPage();
-    await page.goto(url);
-    await page.waitForFunction(() => window.solidcraft, null, { timeout: 120000 });
-    await page.waitForTimeout(8000);
+    await navigateUntilUp(page, `fresh ${mode}`);
     const path = resolve(directory, `solidcat-fresh-${mode}.png`);
     await page.mouse.move(1590, 890);
     const png = await page.screenshot({ path, animations: 'disabled' });
@@ -178,9 +217,7 @@ async function session(locale) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.goto(url);
-    await page.waitForFunction(() => window.solidcraft, null, { timeout: 120000 });
-    await page.waitForTimeout(8000);
+    await navigateUntilUp(page, locale);
     const call = async (method, params) => {
       const reply = await page.evaluate(([m, p]) => window.solidcraft.request(m, p).then(r => ({ ok: r }), e => ({ error: String(e) })), [method, params]);
       assert(!reply.error, `${method}: ${reply.error}`);
