@@ -156,6 +156,13 @@ jobs:
           cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib theme
           cargo test --profile ci --locked -p solidcraft-look
           cargo test --profile ci --locked -p xtask i18n
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib cat_helper
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib cat_signals
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib browser_search
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib toolbar
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib prefs
+          cargo test --profile ci --locked -p solidcraft-ui-egui --features solidcat --lib i18n
+          cargo check --profile ci --locked -p solidcraft --features solidcat
       - name: Install trunk
         if: steps.release.outputs.skip != 'true'
         run: |
@@ -184,7 +191,7 @@ jobs:
         run: |
           free -h
           df -h . /mnt
-          /usr/bin/time -v trunk build --release --features solidcat --public-url ./
+          /usr/bin/time -v trunk --config Trunk.solidcat.toml build --release --dist ../../dist/web --public-url ./
       - name: Record the SolidCraft release
         if: steps.release.outputs.skip != 'true'
         run: printf '%s' "${{ steps.apply.outputs.tag }}" > dist/web/solidcat-release.txt
