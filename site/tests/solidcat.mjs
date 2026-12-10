@@ -14,6 +14,101 @@ const PI = Math.PI;
 const ISO = { yaw: -PI / 4, pitch: Math.atan(1 / Math.SQRT2) };
 const close = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.03;
 
+// Read painted pixels from the captured PNG.
+async function paintedSamples(page, png, points) {
+  return page.evaluate(async ({ data, points }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return points.map(({ name, x, y }) => {
+      // The most common RGB in a small patch avoids text and antialiasing.
+      const counts = new Map();
+      const pixels = ctx.getImageData(Math.round(x) - 3, Math.round(y) - 3, 7, 7).data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const rgb = Array.from(pixels.slice(i, i + 3));
+        const key = rgb.join(',');
+        const entry = counts.get(key) ?? { rgb, count: 0 };
+        entry.count++;
+        counts.set(key, entry);
+      }
+      const { rgb } = [...counts.values()].sort((a, b) => b.count - a.count)[0];
+      const [r, g, b] = rgb.map(v => v / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+      let hue = delta === 0 ? 0 : max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      hue = (hue * 60 + 360) % 360;
+      return { name, x, y, rgb, hue, saturation: max === 0 ? 0 : delta / max };
+    });
+  }, { data: png.toString('base64'), points });
+}
+
+async function freshColors(colorScheme) {
+  const mode = colorScheme === 'light' ? 'day' : 'night';
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  try {
+    const context = await browser.newContext({ colorScheme, serviceWorkers: 'block', deviceScaleFactor: 1,
+      viewport: { width: 1600, height: 900 }, locale: 'en-US' });
+    const outside = [], metrics = [];
+    const origin = new URL(url).origin;
+    context.on('request', request => {
+      if (new URL(request.url()).hostname === 'metrics.solidcraft.io') metrics.push(request.url());
+    });
+    await context.route('**/*', route => {
+      const target = route.request().url();
+      if (target.startsWith('data:') || target.startsWith('blob:') || new URL(target).origin === origin) return route.continue();
+      outside.push(target);
+      return route.abort();
+    });
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => window.solidcraft, null, { timeout: 120000 });
+    await page.waitForTimeout(8000);
+    const path = resolve(directory, `solidcat-fresh-${mode}.png`);
+    await page.mouse.move(1590, 890);
+    const png = await page.screenshot({ path, animations: 'disabled' });
+    assert.deepEqual(metrics, [], 'no requests to metrics.solidcraft.io');
+    assert.deepEqual(outside, [], 'no outside requests (including metrics.solidcraft.io)');
+    const handles = await page.evaluate(() => window.solidcraft.request('ui.handles', {}));
+    const list = typeof handles === 'string' ? JSON.parse(handles) : handles;
+    // Use published UI positions: no DOM selectors for the canvas app.
+    const locate = (name, pattern) => {
+      const handle = list.find(h => pattern.test(h.handle ?? h.name ?? h.id ?? ''));
+      assert(handle, `${mode}: missing ${name} handle; available: ${JSON.stringify(list)}`);
+      return handle;
+    };
+    const primary = locate('start page primary button', /(?:start|welcome).*?(?:new|create)|(?:button:)?(?:file\.new|New (?:File|Project|Document))$/i);
+    const panel = locate('left panel', /(?:sidebar|left_panel|panel:left)/i);
+    const title = locate('title bar', /(?:title_bar|titlebar|app_bar|appbar)/i);
+    const samples = await paintedSamples(page, png, [
+      { name: 'panel', x: panel.x, y: panel.y },
+      { name: 'title', x: title.x, y: title.y },
+      { name: 'accent', x: primary.x - 12, y: primary.y + 6 },
+    ]);
+    writeFileSync(resolve(directory, `solidcat-fresh-${mode}.json`), JSON.stringify({ samples, metrics, outside }, null, 2));
+    assert.deepEqual(metrics, [], 'no requests to metrics.solidcraft.io');
+    assert.deepEqual(outside, [], 'no outside requests (including metrics.solidcraft.io)');
+    for (const sample of samples) {
+      const detail = `${mode}: ${JSON.stringify(sample)}`;
+      assert(!(sample.hue >= 195 && sample.hue <= 225 && sample.saturation > 0.35), `SolidCraft blue: ${detail}`);
+      if (sample.name === 'accent') {
+        assert(sample.hue >= 15 && sample.hue <= 35 && sample.saturation > 0.35, `expected orange accent: ${detail}`);
+      } else if (colorScheme === 'light') {
+        const targets = [[242, 231, 218], [251, 246, 240]];
+        assert(targets.some(rgb => rgb.every((v, i) => Math.abs(v - sample.rgb[i]) <= 20)), `expected warm cream surface: ${detail}`);
+      } else {
+        const [r, g, b] = sample.rgb;
+        assert(Math.max(r, g, b) <= 80 && Math.min(r, g, b) >= 12 && r >= g && b <= r + 12,
+          `expected warm charcoal surface: ${detail}`);
+      }
+    }
+    return { colorScheme, path, samples };
+  } finally { await browser.close(); }
+}
+
 async function session(locale) {
   const de = locale.startsWith('de');
   const short = de ? 'de' : 'en';
@@ -143,7 +238,7 @@ async function session(locale) {
       assert(await waitFor('cat_cube:on'), 'the cube navigator is drawn');
     });
     await step('nothing left the page', async () => {
-      assert.deepEqual(outside, [], 'requests to other sites');
+      assert.deepEqual(outside, [], 'requests to other sites (including metrics.solidcraft.io)');
     });
     const result = { locale, steps, shots, outside, errors };
     writeFileSync(resolve(directory, `solidcat-${short}.json`), JSON.stringify(result, null, 2));
@@ -153,5 +248,6 @@ async function session(locale) {
   } finally { await browser.close(); }
 }
 
+const fresh = [await freshColors('light'), await freshColors('dark')];
 const results = [await session('en-US'), await session('de-DE')];
-console.log(JSON.stringify({ passed: true, results }));
+console.log(JSON.stringify({ passed: true, fresh, results }));
