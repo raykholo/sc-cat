@@ -2,7 +2,7 @@
 
 A ginger cat that lives along the bottom of the SolidCraft view while you work.
 
-![SolidCat sees the pointer resting nearby, crouches, wiggles and pounces](media/pounce.gif)
+![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
 
 ## What it does
 
@@ -10,12 +10,12 @@ A ginger cat that lives along the bottom of the SolidCraft view while you work.
   of a panel or toolbar, sometimes right beside one), and sits down.
 - **Passes the time like a cat.** It grooms (licks a paw, wipes its face), loafs with its paws tucked
   in, stretches front and back, and gives the occasional slow blink. After a long while it curls up
-  to sleep with its tail over its nose, then gets up, stretches and wanders off.
+  to sleep with its tail over its nose, then gets up, stretches, and wanders off.
 - **Notices the pointer.** Its ears turn toward the pointer and its tail flicks when it's close.
 - **Plays, once a visit.** When the pointer rests low in an empty part of the view, the cat watches it
-  for a moment, then either walks over and sits beside it, or crouches, wiggles and pounces.
-- **Now and then, a stalk.** Rarely, it stalks something only it can see, wiggles and pounces on it.
-- **Gets out of your way.** While you're working (dragging, using a tool, hovering the model or a
+  for a moment, then either walks over and sits beside it, or crouches, wiggles, and pounces.
+- **Now and then, a stalk.** Rarely, it stalks something only it can see, wiggles, and pounces on it.
+- **Gets out of your way.** While you're working (dragging, using a tool, or hovering the model or a
   panel) it doesn't play; it settles down and watches, or naps. Click it and it trots off until its
   next visit.
 - **Respects reduced motion.** When the operating system asks for reduced motion, it shows a single
@@ -26,7 +26,7 @@ setting (0.25 to 1.5, default 0.66) scales the cat; its walking speed scales wit
 
 | Walk over | Rare stalk |
 |---|---|
-| ![SolidCat watches the pointer, walks over and sits beside it](media/walk-over.gif) | ![SolidCat stalks, wiggles and pounces on nothing in particular](media/stalk-hunt.gif) |
+| ![SolidCat watches the pointer, walks over, and sits beside it](media/walk-over.gif) | ![SolidCat stalks, wiggles, and pounces on nothing in particular](media/stalk-hunt.gif) |
 
 The motion is still being tuned.
 
@@ -49,7 +49,7 @@ Overlays never appear in renders or exports.
 
 All art is original and drawn by script: `art/make_cat.py` builds every frame from a simple vector
 rig and packs them into `src/cat-atlas.png` (run `python3 art/make_cat.py OUT_DIR`; it needs
-ImageMagick). The walk, trot and stalk are computed from limb movement rather than posed by hand, so
+ImageMagick). The walk, trot, and stalk are computed from limb movement rather than posed by hand, so
 a paw on the ground never slides. `art/GAIT.md` describes the gaits and cites the public-domain
 reference photographs we checked them against. The shader (`src/pointer-cat.wgsl`) runs the cat's
 behavior and picks each frame.
@@ -64,7 +64,7 @@ SolidCat is also a whole build of SolidCraft: our cat navigator (a cat tree for 
 cube beside it), our cat theme in a day and a night version, and the cat itself. Try it in your browser,
 nothing to install: **https://raykholo.github.io/solidcat/**
 
-The page is rebuilt on each new SolidCraft release. Desktop builds for Linux, Windows and macOS come with the
+The page is rebuilt on each new SolidCraft release. Desktop builds for Linux, Windows, and macOS come with the
 tagged releases of this repository.
 
 It is built on [SolidCraft](https://github.com/tangency-labs/solidcraft), free and open source; we add the cat
