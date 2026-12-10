@@ -1,6 +1,6 @@
 name: Pages
 
-# Builds SolidCat (SolidCraft with the cat edition) on the latest public SolidCraft release and publishes it to Pages.
+# Builds SolidCAT (SolidCraft with the cat edition) on the latest public SolidCraft release and publishes it to Pages.
 # Daily: cherry-pick the cat branch's release/branch merge-base..tip onto the newest release.
 # On conflict, the build falls back to the live tag and keeps building; one issue tracks the needed rebase.
 # Other branches, or a failed/unavailable fallback, fail red. A clean latest-release apply closes the issue.
@@ -88,7 +88,7 @@ jobs:
           repository: tangency-labs/solidcraft
           ref: ${{ steps.release.outputs.tag }}
           fetch-depth: 0
-      - name: Apply SolidCat to the release
+      - name: Apply SolidCAT to the release
         id: apply
         if: steps.release.outputs.skip != 'true'
         env:
@@ -114,7 +114,7 @@ jobs:
                 built_tag=$LIVE
                 fallback=true
                 failed=false
-                echo "::warning::SolidCat does not apply to $TAG; building on live release $LIVE"
+                echo "::warning::SolidCAT does not apply to $TAG; building on live release $LIVE"
               else
                 git cherry-pick --abort || true
               fi
@@ -126,22 +126,22 @@ jobs:
               if [ "$failed" = true ]; then
                 body="$body This run could not build the fallback either; the deployed site remains unchanged."
               fi
-              open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"SolidCat does not apply\" in:title" --json number -q '.[0].number')
+              open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"SolidCAT does not apply\" in:title" --json number -q '.[0].number')
               if [ -n "$open" ]; then
-                gh issue edit "$open" -R "$GITHUB_REPOSITORY" --title "SolidCat does not apply to $TAG" --body "$body" || true
+                gh issue edit "$open" -R "$GITHUB_REPOSITORY" --title "SolidCAT does not apply to $TAG" --body "$body" || true
                 gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "Still needs a rebase onto $TAG. $body" || true
               else
-                gh issue create -R "$GITHUB_REPOSITORY" --title "SolidCat does not apply to $TAG" --body "$body" || true
+                gh issue create -R "$GITHUB_REPOSITORY" --title "SolidCAT does not apply to $TAG" --body "$body" || true
               fi
             fi
           elif [ "$BRANCH" = cat ] && [ "${{ github.event_name }}" != pull_request ]; then
-            open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"SolidCat does not apply\" in:title" --json number -q '.[0].number')
+            open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"SolidCAT does not apply\" in:title" --json number -q '.[0].number')
             if [ -n "$open" ]; then
               gh issue close "$open" -R "$GITHUB_REPOSITORY" --comment "the cat branch now applies cleanly to SolidCraft $TAG." || true
             fi
           fi
           if [ "$failed" = true ]; then
-            echo "::error title=SolidCat does not apply to $TAG::rebase raykholo/solidcraft's cat branch onto $TAG"
+            echo "::error title=SolidCAT does not apply to $TAG::rebase raykholo/solidcraft's cat branch onto $TAG"
             exit 1
           fi
           echo "tag=$built_tag" >> "$GITHUB_OUTPUT"
@@ -160,7 +160,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         if: steps.release.outputs.skip != 'true'
-      - name: Test SolidCat with the features enabled
+      - name: Test SolidCAT with the features enabled
         if: steps.release.outputs.skip != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.quick)
         run: |
           cargo test --profile ci --locked -p solidcraft-ui-egui --features cat --lib cat
@@ -194,7 +194,7 @@ jobs:
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
           free -h
-      - name: Build the web app with SolidCat on
+      - name: Build the web app with SolidCAT on
         if: steps.release.outputs.skip != 'true'
         working-directory: apps/solidcraft-web
         env:
@@ -212,7 +212,7 @@ jobs:
         if: steps.release.outputs.skip != 'true'
         with:
           path: site-repo
-      - name: SolidCat's own title and link preview
+      - name: SolidCAT's own title and link preview
         if: steps.release.outputs.skip != 'true'
         run: |
           cp site-repo/site/og.png dist/web/og.png
@@ -221,9 +221,9 @@ jobs:
         if: steps.release.outputs.skip != 'true'
         with:
           node-version: 22
-      # The page loads, the title says SolidCat, the cat tree is the default navigator, and the cube can be
-      # chosen, the SolidCat theme is in use, nothing leaves the page, and there are no console errors (EN and DE).
-      - name: SolidCat loads, with the cat tree and the SolidCat theme (EN and DE)
+      # The page loads, the title says SolidCAT, the cat tree is the default navigator, and the cube can be
+      # chosen, the SolidCAT theme is in use, nothing leaves the page, and there are no console errors (EN and DE).
+      - name: SolidCAT loads, with the cat tree and the SolidCAT theme (EN and DE)
         if: steps.release.outputs.skip != 'true'
         working-directory: site-repo/site/tests
         run: |

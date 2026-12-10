@@ -1,6 +1,6 @@
 name: Release
 
-# Desktop builds of SolidCat (SolidCraft built with the `solidcat` feature), for a v* tag on this repo:
+# Desktop builds of SolidCAT (SolidCraft built with the `solidcat` feature), for a v* tag on this repo:
 #   Linux x86_64    AppImage
 #   Windows x64     .msi and a portable .zip
 #   macOS arm64     .dmg (not signed or notarised)
@@ -31,7 +31,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
-  # Upstream's packaging scripts name the bundles SolidCat and use its icons.
+  # Upstream's packaging scripts name the bundles SolidCAT and use its icons.
   SOLIDCRAFT_EDITION: solidcat
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           [ -n "$tag" ] || { echo "::error::no SolidCraft release found"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-          echo "### SolidCat on SolidCraft $tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "### SolidCAT on SolidCraft $tag" >> "$GITHUB_STEP_SUMMARY"
 
   linux:
     name: Linux x86_64
@@ -70,7 +70,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
           path: solidcraft
-      - name: Apply SolidCat
+      - name: Apply SolidCAT
         working-directory: solidcraft
         run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
       - name: Install packaging tools
@@ -112,7 +112,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
           path: solidcraft
-      - name: Apply SolidCat
+      - name: Apply SolidCAT
         shell: bash
         working-directory: solidcraft
         run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
@@ -156,7 +156,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
           path: solidcraft
-      - name: Apply SolidCat
+      - name: Apply SolidCAT
         working-directory: solidcraft
         run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
       - uses: dtolnay/rust-toolchain@stable
@@ -198,9 +198,9 @@ jobs:
       - name: Create or update the release
         working-directory: artifacts
         run: |
-          notes="SolidCat, SolidCraft with a cat, built on SolidCraft $BASE. The macOS build is not signed: open it with a right-click and Open."
+          notes="SolidCAT, SolidCraft with a cat, built on SolidCraft $BASE. The macOS build is not signed: open it with a right-click and Open."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber -- *
           else
-            gh release create "$TAG" --title "SolidCat $TAG" --notes "$notes" -- *
+            gh release create "$TAG" --title "SolidCAT $TAG" --notes "$notes" -- *
           fi

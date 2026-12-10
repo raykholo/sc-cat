@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Give the built page SolidCat's own title and link-preview tags (they come from SolidCraft's page)."""
+"""Give the built page SolidCAT's own title and link-preview tags (they come from SolidCraft's page)."""
 import re, sys
 page = sys.argv[1]
 URL = "https://raykholo.github.io/solidcat/"
-TITLE = "SolidCat: SolidCraft with a cat"
+TITLE = "SolidCAT: SolidCraft with a cat"
 DESC = "SolidCraft with a cat: the cat navigator, a cat theme, and a ginger cat who visits. The real SolidCraft runs in your browser."
 IMG = URL + "og.png"
-ALT = "SolidCat: SolidCraft with a cat"
+ALT = "SolidCAT: SolidCraft with a cat"
 tags = {
     ("name", "description"): DESC,
-    ("property", "og:site_name"): "SolidCat",
+    ("property", "og:site_name"): "SolidCAT",
     ("property", "og:title"): TITLE,
     ("property", "og:description"): DESC,
     ("property", "og:url"): URL,
@@ -21,7 +21,7 @@ tags = {
     ("name", "twitter:image:alt"): ALT,
 }
 s = open(page, encoding="utf-8").read()
-s, n = re.subn(r"<title>[^<]*</title>", "<title>SolidCat</title>", s, count=1)
+s, n = re.subn(r"<title>[^<]*</title>", "<title>SolidCAT</title>", s, count=1)
 for (attr, key), value in tags.items():
     pat = re.compile(r'<meta\s+%s="%s"\s+content="[^"]*"\s*/?>' % (attr, re.escape(key)))
     tag = f'<meta {attr}="{key}" content="{value}">'

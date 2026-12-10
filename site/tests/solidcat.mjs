@@ -1,5 +1,5 @@
-// Browser proof of SolidCat, the web app: it loads, its title says SolidCat, the cat tree is the default
-// view navigator and the Cube can be chosen, the SolidCat theme is in use, the page makes no request to any
+// Browser proof of SolidCAT, the web app: it loads, its title says SolidCAT, the cat tree is the default
+// view navigator and the Cube can be chosen, the SolidCAT theme is in use, the page makes no request to any
 // other site and logs no console errors. Shots: solidcat-{en,de}-start.png and solidcat-{en,de}-tree-200.png.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -87,17 +87,17 @@ async function session(locale) {
       shots.push(path);
     };
 
-    await step('the app is not blank and the title says SolidCat', async () => {
+    await step('the app is not blank and the title says SolidCAT', async () => {
       const title = await page.title();
-      assert(/SolidCat/.test(title), `page title ${JSON.stringify(title)}`);
+      assert(/SolidCAT/.test(title), `page title ${JSON.stringify(title)}`);
       const inspected = await call('ui.inspect', {});
       const windowTitle = [inspected.title, inspected.window_title].find(t => typeof t === 'string');
-      if (windowTitle !== undefined) assert(/SolidCat/.test(windowTitle), `window title ${JSON.stringify(windowTitle)}`);
+      if (windowTitle !== undefined) assert(/SolidCAT/.test(windowTitle), `window title ${JSON.stringify(windowTitle)}`);
       const path = resolve(directory, `solidcat-${short}-start.png`);
       await page.screenshot({ path });
       shots.push(path);
     });
-    await step('the SolidCat theme is in use', async () => {
+    await step('the SolidCAT theme is in use', async () => {
       const prefs = await call('ui.prefs', {});
       const names = Object.entries(prefs).filter(([key, value]) => /theme/i.test(key) && typeof value === 'string').map(([, value]) => value);
       assert(names.some(name => /^solidcat(-dark)?$/.test(name)), `theme preferences ${JSON.stringify(names)}`);

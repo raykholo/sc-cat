@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run inside a checkout of tangency-labs/solidcraft at a release tag (full history).
-# Applies SolidCat to it: the cat branch of raykholo/solidcraft cherry-picked onto the tag, and the
+# Applies SolidCAT to it: the cat branch of raykholo/solidcraft cherry-picked onto the tag, and the
 # `solidcat` cargo feature made a default feature of the desktop app, so the packaging scripts build it.
 # Usage: apply.sh <release tag> [branch, default cat]
 set -euo pipefail
