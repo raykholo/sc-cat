@@ -13,6 +13,8 @@
 // it gives an occasional slow blink while it sits or loafs; those are chosen when drawing.
 // Walking, trotting, and stalking pick the frame from the distance traveled, so a planted paw
 // stays put on the ground at any speed, size, or frame rate.
+// The host supplies the chosen background's energy in settings.y. Reduced motion wins.
+fn energy() -> f32 { return select(clamp(sc.settings.y,0.0,3.0),0.0,sc.reduced_motion > 0.5); }
 fn ring(stamp: f32) -> f32 { return (sc.time % 128.0 - stamp*128.0 + 128.0) % 128.0; }
 fn stamp_ago(seconds: f32) -> f32 { return ((sc.time - seconds) % 128.0 + 128.0) % 128.0 / 128.0; }
 fn rnd(salt: f32) -> f32 { return fract(sin((sc.time % 977.0)*12.9898 + salt*78.233)*43758.5453); }
@@ -35,6 +37,7 @@ fn pounce_at(age: f32) -> vec2<f32> {
 }
 fn state(px: ScStatePixel) -> vec4<f32> {
     let v = view_pt(); let s = cat_size(); let k = s.x/170.0;
+    let e = energy(); let pace = 1.0+0.3*e;
     let clock = sc.time % 8.0; let clicks = f32(sc.clicks % 1024u);
     var b = textureLoad(sc_state_prev, vec2<i32>(0,0),0);
     var t = textureLoad(sc_state_prev, vec2<i32>(1,0),0);
@@ -58,7 +61,7 @@ fn state(px: ScStatePixel) -> vec4<f32> {
     if (empty && dt > 0.0 && length(pointer-old.xy*v) <= 18.0*dt+0.25) { quiet = min(old.z+dt,4.0); }
     var x = clamp((b.x+old.w/1024.0)*v.x,-s.x,v.x+s.x);
     var mode = b.y; var age = min(b.z+dt,15.0); var face = b.w;
-    if (mode == 0.0 && ring(t.w) >= 80.0) {
+    if (mode == 0.0 && ring(t.w) >= 80.0/(1.0+e)) {
         mode = 1.0; x = -s.x; face = 1.0; t.z = stamp_ago(0.0); jump.z = rnd(2.0);
     }
     let visit = ring(t.z);
@@ -69,13 +72,13 @@ fn state(px: ScStatePixel) -> vec4<f32> {
     }
     // Invalid resting places wake immediately; no overlap is drawn during relocation.
     if (mode == 3.0 && !free_at(x)) { mode = 4.0; }
-    if ((mode == 2.0 || mode >= 10.0) && !free_at(x)) { mode = 1.0; }
+    if ((mode == 2.0 || (mode >= 10.0 && mode <= 13.0)) && !free_at(x)) { mode = 1.0; }
     if (mode >= 7.0 && mode <= 8.0 && (!empty || quiet < 0.5)) { mode = 1.0; }
     if (mode == 1.0) {
         if (spot < 0.0) { mode = 5.0; face = 1.0; }
         else {
             face = select(-1.0,1.0,spot >= x);
-            x += clamp(spot-x,-WALK_SPEED*k*dt,WALK_SPEED*k*dt);
+            x += clamp(spot-x,-WALK_SPEED*pace*k*dt,WALK_SPEED*pace*k*dt);
             if (abs(spot-x) < 1.0) { mode = 2.0; }
         }
     }
@@ -84,22 +87,31 @@ fn state(px: ScStatePixel) -> vec4<f32> {
     let afar = length(pointer-vec2<f32>(x,cat_y()+s.y*0.5)) >= 240.0;
     if ((mode == 2.0 || mode == 10.0) && inside && afar && abs(pointer.x-x) > s.x*0.35) { face = select(-1.0,1.0,pointer.x >= x); }
     let r = rnd(4.0);
-    if (mode == 2.0 && b.y == mode && age > 6.0+4.0*jump.z) {
+    if (mode == 2.0 && b.y == mode && age > (6.0+4.0*jump.z)/(1.0+e)) {
         let prey = x+face*s.x*1.5;
         if (visit > 30.0) { mode = 10.0; }
-        else if (r < 0.1 && free_at(prey) && free_at(prey+face*s.x*0.6)) { mode = 13.0; jump.y = prey/v.x; }
+        else if (r < 0.1+0.15*e && free_at(prey) && free_at(prey+face*s.x*0.6)) { mode = 13.0; jump.y = prey/v.x; }
         else if (r < 0.4) { mode = 11.0; }
         else if (r < 0.75) { mode = 10.0; }
         else { mode = 12.0; }
+    }
+    // Zoomies reuse the trot atlas, with short alternating dashes in a free strip.
+    if (e >= 2.0 && mode == 2.0 && age > 4.0/e && free_at(x+face*s.x*0.6)) { mode = 14.0; jump.w = face; }
+    if (mode == 14.0) {
+        let direction = select(jump.w,-jump.w,u32(age*e)%2u == 1u);
+        let next = x+direction*RUN_SPEED*pace*k*dt;
+        if (free_at(next)) { x = next; face = direction; }
+        else { face = -direction; }
+        if (age > 2.0+e || e < 2.0) { mode = 2.0; }
     }
     if (mode == 11.0 && b.y == mode && age >= groom_len()) { mode = select(2.0,10.0,r < 0.5); }
     if (mode == 10.0 && b.y == mode && age > 8.0+6.0*jump.z) {
         if (visit > 30.0) { mode = 3.0; } else { mode = select(2.0,11.0,r < 0.5); }
     }
     // One optional play per visit, early on, only within the bottom strip.
-    if ((mode == 1.0 || mode == 2.0) && visit < 14.0 && quiet > 1.0 && abs(pointer.y-(cat_y()+s.y*0.5)) < s.y*0.5) {
+    if ((mode == 1.0 || mode == 2.0) && visit < 14.0+8.0*e && quiet > 1.0/(1.0+e) && abs(pointer.y-(cat_y()+s.y*0.5)) < s.y*0.5) {
         let aim = pointer.x-select(-1.0,1.0,pointer.x >= x)*(s.x*0.5+12.0);
-        if (free_at(aim)) { mode = 8.0; jump.y = aim/v.x; jump.w = step(0.5,rnd(6.0)); face = select(-1.0,1.0,pointer.x >= x); }
+        if (free_at(aim)) { mode = 8.0; jump.y = aim/v.x; jump.w = step(0.5+0.15*e,rnd(6.0)); face = select(-1.0,1.0,pointer.x >= x); }
     }
     // Watch for a moment, then pounce (a short one: never more than two body lengths) or walk over.
     if (mode == 8.0 && b.y == mode && age > 1.2) {
@@ -112,7 +124,7 @@ fn state(px: ScStatePixel) -> vec4<f32> {
     }
     if (mode == 7.0) {
         face = select(-1.0,1.0,jump.y*v.x >= x);
-        x += clamp(jump.y*v.x-x,-WALK_SPEED*k*dt,WALK_SPEED*k*dt);
+        x += clamp(jump.y*v.x-x,-WALK_SPEED*pace*k*dt,WALK_SPEED*pace*k*dt);
         if (abs(jump.y*v.x-x) < 1.0) { mode = 2.0; t.z = stamp_ago(20.0); }
     }
     // The rare hunt: a slow stalk forward, a wiggle, a small pounce, then sit again.
@@ -162,7 +174,7 @@ fn place(i: u32) -> ScSprite {
     if (sc.reduced_motion > 0.5) { x = free_spot(false); show = x >= 0.0; }
     else {
         if (b.y == 1.0 || b.y == 5.0) { x = snap(x,b.w,WALK,WALK_STRIDE); }
-        if (b.y == 6.0) { x = snap(x,b.w,RUN,RUN_STRIDE); }
+        if (b.y == 6.0 || b.y == 14.0) { x = snap(x,b.w,RUN,RUN_STRIDE); }
         if (b.y == 7.0) { x = snap(x,b.w,WALK,WALK_STRIDE); }
         if (b.y == 13.0) { x = snap(x,b.w,STALK,STALK_STRIDE); }
         if (b.y == 2.0 || b.y == 3.0 || b.y == 4.0 || b.y == 8.0 || b.y >= 10.0) { show = show && free_at(x); }
@@ -198,7 +210,7 @@ fn rest(first: f32, loop_frame: f32, blink0: f32, ears0: f32, flick0: f32, ear: 
 fn pose(mode: f32, x: f32, age: f32, face: f32, seed: f32) -> f32 {
     let s = cat_size(); let t = sc.time;
     if (mode == 1.0 || mode == 5.0) { return gait(x,face,WALK,WALK_STRIDE); }
-    if (mode == 6.0) { return gait(x,face,RUN,RUN_STRIDE); }
+    if (mode == 6.0 || mode == 14.0) { return gait(x,face,RUN,RUN_STRIDE); }
     if (mode == 7.0) { return gait(x,face,WALK,WALK_STRIDE); }
     if (mode == 13.0) { return gait(x,face,STALK,STALK_STRIDE); }
     if (mode == 9.0) { return POUNCE.x+pounce_at(age).x; }

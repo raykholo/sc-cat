@@ -104,3 +104,12 @@ The legs are short and secondary: about 61% of the length of the first walk rig,
 ground (leg length well under body depth), drawn a little darker and flatter than the body. The stride
 is shorter and the cadence quicker (walk 16 frames at 32 fps) so the ground speed is unchanged and
 planted paws still don't slide; the body's bob and the tail carry the motion.
+
+## Zoomies (state 14)
+
+The background energy is one number from 0 to 3 in settings.y. Zero retains the
+original timers and speeds; reduced motion always reads zero. Energy shortens
+rest and return timers, speeds up walking, and increases pointer pounces.
+At energy 2 or 3, a brief zoomie alternates short dashes using the existing trot
+atlas and its distance-based frame selection. Each step checks the free strip.
+No repaint source is added; the overlay keeps its existing scheduling.

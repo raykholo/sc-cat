@@ -49,6 +49,13 @@
           "min": 0.25,
           "max": 1.5,
           "default": 0.66
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "min": 0,
+          "max": 3,
+          "default": 0
         }
       ]
     },

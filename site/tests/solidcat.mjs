@@ -5,6 +5,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const [url, directory] = process.argv.slice(2);
 assert(url && directory, 'Pass the app URL and an evidence directory');
@@ -164,7 +165,29 @@ async function session(locale) {
         await call('ui.prefs', { theme: before.theme, theme_day: before.theme_day });
       }
     });
-    await step('nothing left the page', async () => {
+    if (!de) await step('background moods preserve the design', async () => {
+      const prefs = await call('ui.prefs', {});
+      const design = async () => JSON.stringify(await call('engine.execute', { command: 'document.export', params: {} }));
+      const before = await design();
+      try {
+        for (const [slug, id] of [['cream', 'solidcat'], ['peach', 'solidcat-peach'], ['apricot', 'solidcat-apricot'], ['orange', 'solidcat-orange']]) {
+          await call('ui.prefs', { cat_matches_background: true, theme: id, theme_day: id });
+          const frames = resolve(directory, `mood-${slug}`);
+          mkdirSync(frames, { recursive: true });
+          for (let frame = 0; frame < 48; frame++) {
+            await page.waitForTimeout(125);
+            await page.screenshot({ path: resolve(frames, `${String(frame).padStart(3, '0')}.png`) });
+          }
+          const gif = resolve(directory, `solidcat-mood-${slug}.gif`);
+          execFileSync('ffmpeg', ['-y', '-framerate', '8', '-i', resolve(frames, '%03d.png'), '-filter_complex', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', gif], { stdio: 'pipe' });
+          shots.push(gif);
+          assert.equal(await design(), before, `${slug}: design bytes unchanged`);
+        }
+      } finally {
+        await call('ui.prefs', { cat_matches_background: prefs.cat_matches_background, theme: prefs.theme, theme_day: prefs.theme_day });
+      }
+    });
+    await step('nothing left the page' , async () => {
       assert.deepEqual(outside, [], 'requests to other sites');
     });
     const result = { locale, steps, shots, outside, errors };

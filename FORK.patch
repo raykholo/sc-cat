@@ -85,11 +85,130 @@
 +
 +[features]
 +solidcat = []
- 
+
 --- a/crates/ui-egui/Cargo.toml
 +++ b/crates/ui-egui/Cargo.toml
 @@ -33,3 +33,3 @@
  # SolidCat: SolidCraft with a cat. The cat edition under its own name and the orange cat theme.
 -solidcat = ["cat"]
 +solidcat = ["cat", "solidcraft-look/solidcat"]
- 
+
+--- a/crates/ui-egui/src/prefs/fields/appearance.rs
++++ b/crates/ui-egui/src/prefs/fields/appearance.rs
+@@ -23,6 +23,7 @@
+             /// built-in one (`gruvbox-dark`, …) or one of `custom_themes` (#2255).
+             theme: String = crate::edition::DEFAULT_THEME.into(), PAGE_APPEARANCE;
+             /// Theme used when the operating system is light; unknown ids resolve to Light.
++            cat_matches_background: bool = false, PAGE_APPEARANCE => check_id("cat.prefs.matches_background");
+             theme_day: String = crate::edition::DEFAULT_THEME_DAY.into(), PAGE_APPEARANCE;
+             /// Desktop: a `solidcraft-theme/1` file another tool writes, followed as the theme and
+             /// reloaded when it changes (#7573). Empty (the default): no file is followed.
+--- a/crates/ui-egui/src/prefs/interface.rs
++++ b/crates/ui-egui/src/prefs/interface.rs
+@@ -92,6 +92,9 @@
+         }
+     }
+     fn theme_rows(&mut self, ui: &mut egui::Ui) {
++        if crate::edition::SOLIDCAT {
++            setting::cat_matches_background(self, ui);
++        }
+         theme_options_row(self, ui);
+     }
+     /// The theme options row edits a theme's options, so the browser badges the themes with some.
+--- a/assets/locales/pending/cat-helper.json
++++ b/assets/locales/pending/cat-helper.json
+@@ -9,6 +9,7 @@
+     "cat.prefs.group": "Cat",
+     "cat.prefs.helper": "Cat helper",
+     "cat.prefs.helper_help": "Purrcy, the cat helper, comes when you start SolidCat for the first time and then at most once a run, after the window has been left alone for a couple of minutes. She never comes over a dialog or while a command runs. Off removes her for good.",
++    "cat.prefs.matches_background": "Cat matches the background",
+     "cat.prefs.night_naps": "Night naps",
+     "cat.prefs.paw_prints": "Paw prints",
+     "cat.prefs.react_when_refused": "React when a command is refused",
+@@ -25,6 +26,7 @@
+     "cat.prefs.group": "Katze",
+     "cat.prefs.helper": "Katzenhelfer",
+     "cat.prefs.helper_help": "Purrcy, der Katzenhelfer, kommt beim ersten Start von SolidCat und danach höchstens einmal pro Start, wenn das Fenster ein paar Minuten in Ruhe gelassen wurde. Sie kommt nie über einen Dialog oder während ein Befehl läuft. Aus nimmt sie für immer weg.",
++    "cat.prefs.matches_background": "Katze passt sich dem Hintergrund an",
+     "cat.prefs.night_naps": "Nachtschlaf",
+     "cat.prefs.paw_prints": "Pfotenabdrücke",
+     "cat.prefs.react_when_refused": "Reagieren, wenn ein Befehl abgelehnt wird",
+--- a/crates/ui-egui/src/cat_signals.rs
++++ b/crates/ui-egui/src/cat_signals.rs
+@@ -167,7 +167,30 @@
+     let now = crate::now_ms();
+     let offset = app.cat_signals.utc_offset_minutes.or_else(machine_offset_minutes).unwrap_or(0);
+     let hour = local_hour(now, offset);
+-    values(&app.cat_tree.anchors, &app.cat_signals, now / 1000.0, hour, mask_of(app))
++    let mut v = values(&app.cat_tree.anchors, &app.cat_signals, now / 1000.0, hour, mask_of(app));
++    v[15] = background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++    v
++}
++
++/// One visual energy value; unknown themes and the night palette stay calm.
++pub fn background_energy(enabled: bool, theme: &str, reduced: bool) -> f32 {
++    if !enabled || reduced { return 0.0; }
++    match theme {
++        "solidcat-peach" => 1.0,
++        "solidcat-apricot" => 2.0,
++        "solidcat-orange" => 3.0,
++        _ => 0.0,
++    }
++}
++
++#[cfg(test)]
++#[test]
++fn background_energy_is_opt_in() {
++    for (id, energy) in [("solidcat", 0.0), ("solidcat-peach", 1.0), ("solidcat-apricot", 2.0), ("solidcat-orange", 3.0), ("solidcat-dark", 0.0)] {
++        assert_eq!(background_energy(true, id, false), energy);
++        assert_eq!(background_energy(false, id, false), 0.0);
++        assert_eq!(background_energy(true, id, true), 0.0);
++    }
+ }
+
+ /// Every frame, where the navigator is drawn: the camera's yaw, and where the error message is.
+--- a/crates/ui-egui/src/plugin_shaders.rs
++++ b/crates/ui-egui/src/plugin_shaders.rs
+@@ -377,7 +377,11 @@
+     } else {
+         0.0
+     };
+-    let settings = settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    let mut settings = settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    #[cfg(feature = "cat")]
++    if active.key == "solidcat/pointer-cat" {
++        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++    }
+     // The input clock, not the frame: windows count their frames apart, and several views draw
+     // in one frame.
+     let now = ctx.input(|i| i.time);
+--- a/crates/ui-egui/src/plugin_panels.rs
++++ b/crates/ui-egui/src/plugin_panels.rs
+@@ -121,7 +121,11 @@
+     let ppp = ctx.pixels_per_point();
+     let window = ctx.content_rect().size() * ppp;
+     let size = [window.x.round().max(1.0) as u32, window.y.round().max(1.0) as u32];
+-    let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    let mut settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    #[cfg(feature = "cat")]
++    if active.key == "solidcat/pointer-cat" {
++        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++    }
+     let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &solidcraft_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
+     app.blur.set_panel_hook_globals(&bytes);
+ }
+--- a/crates/ui-egui/src/plugin_tint.rs
++++ b/crates/ui-egui/src/plugin_tint.rs
+@@ -166,7 +166,11 @@
+     let Some(rs) = app.plugin_tint.render.clone() else { return };
+     let Some(active) = app.plugin_tint.active.as_ref() else { return };
+     let t = solidcraft_theme::Tokens::get();
+-    let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    let mut settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
++    #[cfg(feature = "cat")]
++    if active.key == "solidcat/pointer-cat" {
++        settings[1] = crate::cat_signals::background_energy(app.preferences.cat_matches_background, &app.preferences.theme, false);
++    }
+     let mut texture = app.plugin_tint.panels.take();
+     panels(ctx, &crate::ui_surfaces::fills(&t), &mut texture);
+     app.plugin_tint.panels = texture;
