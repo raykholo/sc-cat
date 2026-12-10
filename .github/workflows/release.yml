@@ -73,6 +73,14 @@ jobs:
       - name: Apply SolidCat
         working-directory: solidcraft
         run: bash ../site-repo/site/apply.sh "${{ needs.prepare.outputs.tag }}" "${{ inputs.branch || 'cat' }}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Packaging has no feature argument or environment variable: patch only its cargo build calls.
+      - name: Disable upstream usage statistics in the desktop build
+        shell: bash
+        working-directory: solidcraft
+        run: python3 ../site-repo/scripts/desktop-features.py packaging/linux/package.sh
       - name: Install packaging tools
         run: |
           sudo apt-get update
@@ -84,7 +92,17 @@ jobs:
           workspaces: solidcraft
       - name: Build and package (AppImage)
         working-directory: solidcraft
-        run: packaging/linux/package.sh --formats appimage
+        run: |
+          packaging/linux/package.sh --formats appimage
+          binary="${CARGO_TARGET_DIR:-target}/linux-package/root/usr/bin/solidcraft"
+          test -s "$binary"
+          if LC_ALL=C grep -aF 'metrics.solidcraft' "$binary" > /dev/null; then
+            echo "::error::the binary contains SolidCraft's usage statistics endpoint"
+            exit 1
+          else
+            status=$?
+            [ "$status" -eq 1 ] || exit "$status"
+          fi
       - name: Check the AppImage
         working-directory: solidcraft
         run: |
@@ -123,6 +141,14 @@ jobs:
         with:
           key: solidcat-windows-x64
           workspaces: solidcraft
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Packaging has no feature argument or environment variable: patch only its cargo build calls.
+      - name: Disable upstream usage statistics in the desktop build
+        shell: bash
+        working-directory: solidcraft
+        run: python3 ../site-repo/scripts/desktop-features.py packaging/windows/package.ps1
       - name: Install WiX
         shell: pwsh
         run: |
@@ -131,7 +157,14 @@ jobs:
       - name: Build and package (msi, portable zip)
         shell: pwsh
         working-directory: solidcraft
-        run: ./packaging/windows/package.ps1 -Arch x64
+        run: |
+          ./packaging/windows/package.ps1 -Arch x64
+          $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+          $binary = Join-Path $targetDir 'windows-package/x64/solidcraft.exe'
+          if (-not (Test-Path $binary) -or (Get-Item $binary).Length -eq 0) { throw "Missing binary: $binary" }
+          if (Select-String -Path $binary -Pattern 'metrics.solidcraft' -SimpleMatch -Quiet) {
+            throw "The binary contains SolidCraft's usage statistics endpoint"
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows-x64
@@ -166,9 +199,27 @@ jobs:
         with:
           key: solidcat-macos-arm64
           workspaces: solidcraft
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Packaging has no feature argument or environment variable: patch only its cargo build calls.
+      - name: Disable upstream usage statistics in the desktop build
+        shell: bash
+        working-directory: solidcraft
+        run: python3 ../site-repo/scripts/desktop-features.py packaging/macos/package.sh
       - name: Build and package (dmg, unsigned)
         working-directory: solidcraft
-        run: packaging/macos/package.sh --arch aarch64
+        run: |
+          packaging/macos/package.sh --arch aarch64
+          binary="${CARGO_TARGET_DIR:-target}/macos-package/bin/solidcraft"
+          test -s "$binary"
+          if LC_ALL=C grep -aF 'metrics.solidcraft' "$binary" > /dev/null; then
+            echo "::error::the binary contains SolidCraft's usage statistics endpoint"
+            exit 1
+          else
+            status=$?
+            [ "$status" -eq 1 ] || exit "$status"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-macos-arm64
