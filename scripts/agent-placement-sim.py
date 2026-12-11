@@ -18,7 +18,7 @@ shader = (ROOT / 'src/pointer-cat.wgsl').read_text()
 for literal in ('136.6,30.8', '143.8,15.2', '155.56,72.64', '99.4,100.4'):
     assert literal in shader
 assert shader.index('if (behaviour(64u)') < shader.index('let inside =')
-assert '0.0,255.0' in (ROOT / 'src/cat-space.wgsl').read_text()
+assert '0.0,511.0' in (ROOT / 'src/cat-space.wgsl').read_text()
 
 
 def pose(speed, click, reduced):

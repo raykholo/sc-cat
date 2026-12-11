@@ -2,8 +2,9 @@
 # Package the shipped atlas and generate shader constants from the artist's layout.
 set -euo pipefail
 cd "$(dirname "$0")"
-# Generate the mask from the drawing geometry when bootstrapping a checkout.
-if [ ! -f src/cat-mask.png ]; then
+# Generate the mask from the drawing geometry when it is missing or no longer matches the atlas size.
+png_size() { python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(*struct.unpack(">II",d[16:24]))' "$1"; }
+if [ ! -f src/cat-mask.png ] || [ "$(png_size src/cat-mask.png)" != "$(png_size src/cat-atlas.png)" ]; then
     mkdir -p .lane
     python3 art/make_cat.py .lane --mask-only
     cp .lane/cat-mask.png src/cat-mask.png
