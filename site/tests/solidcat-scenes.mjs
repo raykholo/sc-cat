@@ -60,6 +60,11 @@ export async function appScenes({ page, call, directory, catLines }) {
       const nudge = distance === 'nudge';
       const coat = distance === 'coat' ? name.slice('coat-'.length) : null;
       const wholeView = roam || nudge || coat !== null;
+      // Coat scenes need an app branch with coat preferences; on an older branch they are skipped, not failed.
+      if (coat !== null && !('cat_coat' in (await call('ui.prefs', {})))) {
+        console.log(`${name}: skipped, this app build has no cat_coat preference`);
+        continue;
+      }
       const clip = wholeView ? { x, y, width, height } : { x, y: y + height - clipHeight, width, height: clipHeight };
       // The roam scene's scripted tour: bottom left, bottom right, up the right side, under the ribbon, across, and down the left.
       const tour = [[0.15, 0.92], [0.85, 0.92], [0.85, 0.5], [0.7, 0.08], [0.3, 0.08], [0.15, 0.5]]
