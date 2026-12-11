@@ -13,6 +13,7 @@ cat dist/pkg/atlas-layout.wgsl src/cat-space.wgsl src/cat-still.wgsl | strip > d
 rm dist/pkg/atlas-layout.wgsl
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py dist/pkg/pointer-cat.wgsl dist/pkg/cat-still.wgsl
+python3 scripts/placement-sim.py
 cp src/cat-atlas.png src/plugin.json src/day.json src/night.json dist/pkg/
 rm -f dist/cat-chases-mouse.zip
 (cd dist/pkg && zip -q -X ../cat-chases-mouse.zip plugin.json pointer-cat.wgsl cat-still.wgsl cat-atlas.png day.json night.json)
