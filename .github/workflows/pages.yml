@@ -1,7 +1,7 @@
 name: Pages
 
 # Builds SolidCat (SolidCraft with the cat edition) on the latest public SolidCraft release and publishes it to Pages.
-# Daily: cherry-pick the cat branch's release/branch merge-base..tip onto the newest release.
+# Daily: apply the cat branch's changes since upstream main onto the newest release.
 # On conflict, the build falls back to the live tag and keeps building; one issue tracks the needed rebase.
 # Other branches, or a failed/unavailable fallback, fail red. A clean latest-release apply closes the issue.
 on:
@@ -82,6 +82,9 @@ jobs:
           elif [ "$live" = "$tag" ] && [ "${{ inputs.force }}" != true ] && [ "${{ github.event_name }}" = workflow_dispatch ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Preserve the branch apply helper
+        if: steps.release.outputs.skip != 'true'
+        run: cp site/scripts/apply-branch.sh "$RUNNER_TEMP/solidcat-apply-branch.sh"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.release.outputs.skip != 'true'
         with:
@@ -99,24 +102,21 @@ jobs:
         run: |
           git fetch -q https://github.com/raykholo/solidcraft.git "${BRANCH:-cat}"
           branch_tip=$(git rev-parse FETCH_HEAD)
+          git fetch -q https://github.com/tangency-labs/solidcraft.git main
+          upstream_main=$(git rev-parse FETCH_HEAD)
           built_tag=$TAG
           fallback=false
           failed=false
-          base=$(git merge-base "$TAG" "$branch_tip")
-          if ! git -c user.name=solidcat -c user.email=solidcat@users.noreply.github.com cherry-pick "$base..$branch_tip"; then
-            git cherry-pick --abort || true
+          if ! bash "$RUNNER_TEMP/solidcat-apply-branch.sh" "$TAG" "$branch_tip" "$upstream_main"; then
             failed=true
             if [ "$BRANCH" = cat ] && [ -n "$LIVE" ] && [ "$LIVE" != "$TAG" ]; then
               if git fetch origin "refs/tags/$LIVE:refs/tags/$LIVE" &&
                  git checkout --detach "refs/tags/$LIVE" &&
-                 base=$(git merge-base "refs/tags/$LIVE" "$branch_tip") &&
-                 git -c user.name=solidcat -c user.email=solidcat@users.noreply.github.com cherry-pick "$base..$branch_tip"; then
+                 bash "$RUNNER_TEMP/solidcat-apply-branch.sh" "$LIVE" "$branch_tip" "$upstream_main"; then
                 built_tag=$LIVE
                 fallback=true
                 failed=false
                 echo "::warning::SolidCat does not apply to $TAG; building on live release $LIVE"
-              else
-                git cherry-pick --abort || true
               fi
             fi
             # One issue for the whole outage, including successful fallback builds.

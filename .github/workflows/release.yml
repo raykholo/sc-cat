@@ -4,7 +4,7 @@ name: Release
 #   Linux x86_64    AppImage
 #   Windows x64     .msi and a portable .zip
 #   macOS arm64     .dmg (not signed or notarised)
-# Each job takes the newest public SolidCraft release (or the one dispatched), cherry-picks the cat branch of
+# Each job takes the newest public SolidCraft release (or the one dispatched), applies the cat branch of
 # raykholo/solidcraft onto it (site/apply.sh) and runs upstream's own packaging scripts. A tag push attaches
 # everything to a GitHub release of the same name here; a manual run only keeps the files as workflow artifacts.
 on:
