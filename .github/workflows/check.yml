@@ -28,8 +28,23 @@ jobs:
         run: python3 scripts/oxford-check.py
       - name: Placement regression with SolidCat edges
         run: python3 scripts/placement-sim.py
+      - name: Install atlas renderer
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - name: ImageMagick compatibility
+        run: |
+          if ! command -v magick; then
+            mkdir -p .lane/bin
+            printf '#!/bin/sh\nexec convert "$@"\n' > .lane/bin/magick
+            chmod +x .lane/bin/magick
+            echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
+          fi
       - name: Build the package
         run: bash build.sh
+      - name: Preserve coat previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: coat-previews
+          path: dist/coat-previews/
       - uses: actions/checkout@v4
         with:
           repository: raykholo/solidcraft

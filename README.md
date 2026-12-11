@@ -78,3 +78,7 @@ MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
 [SolidCat](https://github.com/raykholo/solidcat) is a whole build of SolidCraft with this cat bundled as a
 built-in plugin. It adds a Cat Tree navigator and a cat theme too. Try it in your browser:
 **https://raykholo.github.io/solidcat/**
+
+## What the cat does
+
+SolidCat walks, rests, and plays beside your work. You can give it the colours of your own cat with a small coat file: [Your own cat](docs/your-own-cat.md).

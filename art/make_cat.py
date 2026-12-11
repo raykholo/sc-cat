@@ -1637,5 +1637,14 @@ def main(out, only=None):
 if __name__ == "__main__":
     if len(sys.argv) > 4 and sys.argv[2] == "--append":
         append(sys.argv[1], sys.argv[3], int(sys.argv[4]))
+        from coat_mask import render
+        render(sys.modules[__name__], sys.argv[1])
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "--mask-only":
+        from coat_mask import render
+        render(sys.modules[__name__], sys.argv[1])
         sys.exit(0)
     main(sys.argv[1] if len(sys.argv) > 1 else "out", set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None)
+
+    from coat_mask import render
+    render(sys.modules[__name__], sys.argv[1] if len(sys.argv) > 1 else "out")

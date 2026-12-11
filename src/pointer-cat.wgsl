@@ -456,5 +456,5 @@ fn overlay(px: ScSpritePixel) -> vec4<f32> {
     var draw_face = b.w;
     if (b.y == 14.0 && b.z < 0.65 && length(vec2<f32>(sc_value(10u),sc_value(11u))-vec2<f32>(cat_x(b),floor_y())) < cat_size().x*2.0) { draw_face = -draw_face; }
     var uv = px.uv; if (draw_face < 0.0) { uv.x = 1.0-uv.x; }
-    return sc_atlas_sample(cell(u32(n)),uv);
+    return coat_sample(cell(u32(n)),uv);
 }
