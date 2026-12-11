@@ -12,7 +12,7 @@
   "columns": 8,
   "size_px": [
     2040,
-    4125
+    4290
   ],
   "ground_y_pt": 104,
   "facing": "right",
@@ -374,6 +374,19 @@
       "frames": 4,
       "fps": 2,
       "note": "Awake, sitting under Save: eyes up, ears up, and tail around the paws; frame 2 blinks, and frame 3 flicks the tail tip."
+    },
+    {
+      "name": "yarn",
+      "first": 194,
+      "frames": 12,
+      "fps": 8,
+      "note": "Three wind sizes, four roll angles each; existing pounce, bat, and watch poses are reused."
+    },
+    {
+      "name": "thread",
+      "first": 206,
+      "frames": 1,
+      "fps": 1
     }
   ]
 }

@@ -40,6 +40,8 @@ jobs:
           fi
       - name: Agent paw placement regression
         run: python3 scripts/agent-placement-sim.py
+      - name: Yarn throw regression
+        run: python3 tests/test_yarn.py
       - name: Build the package
         run: bash build.sh
       - name: Preserve coat previews

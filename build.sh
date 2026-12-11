@@ -22,12 +22,14 @@ python3 src/make-placeholder-atlas.py --wgsl > ${CAT_DIST:-dist}/pkg/atlas-layou
 # and indentation are stripped from the packaged copies: the host refuses a shader over 64 KiB.
 strip() { sed -E 's#[[:space:]]*//.*$##' | sed -E 's#^[[:space:]]+##' | sed -E '/^[[:space:]]*$/d' | sed -E 's/[[:space:]]*([{}(),;:=+*<>])[[:space:]]*/\1/g'; }
 cat ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl src/coat.wgsl src/cat-space.wgsl src/cat-act.wgsl src/cat-ride.wgsl src/cat-hole.wgsl \
-    src/cat-climb.wgsl src/cat-idle.wgsl src/cat-tree.wgsl src/pointer-cat.wgsl | strip > ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl
+    src/cat-climb.wgsl src/cat-idle.wgsl src/cat-tree.wgsl src/cat-yarn.wgsl src/pointer-cat.wgsl | strip > ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl
 cat ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl src/coat.wgsl src/cat-space.wgsl src/cat-still.wgsl | strip > ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 rm ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 python3 scripts/placement-sim.py
+python3 scripts/agent-placement-sim.py
+python3 tests/test_yarn.py
 cp src/cat-mask.png src/cat-atlas.png src/plugin.json src/day.json src/night.json ${CAT_DIST:-dist}/pkg/
 rm -f dist/cat-chases-mouse.zip
 (cd ${CAT_DIST:-dist}/pkg && zip -q -X ../cat-chases-mouse.zip plugin.json pointer-cat.wgsl cat-still.wgsl cat-mask.png cat-atlas.png day.json night.json)

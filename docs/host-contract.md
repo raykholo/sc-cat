@@ -22,7 +22,7 @@ listed below. Coordinates use view points. The x axis points rightward; the y ax
 | 11 | refused-y | Refused action position y; must be nonnegative for a reaction. [pointer-cat.wgsl](../src/pointer-cat.wgsl), mode 14. |
 | 12 | orbit-spin | Signed spin: magnitude above 0.15 turns the seated cat toward the spin and selects its watching pose. [pointer-cat.wgsl](../src/pointer-cat.wgsl), `pose_at` and reaction selection. |
 | 13 | local-hour | Local hour; night is 22:00 through before 06:00. [cat-space.wgsl](../src/cat-space.wgsl), `night_nap`. |
-| 14 | save-nudge | Behaviour bit mask, despite the declared ID. Clamped to 0–255 and converted to an unsigned integer. [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`. |
+| 14 | save-nudge | Behaviour bit mask, despite the declared ID. Clamped to 0–511 and converted to an unsigned integer. [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`. |
 | 15 | action | A changed nonzero value triggers an action: positive pets the cat; negative feeds it. Change the value for another action. [pointer-cat.wgsl](../src/pointer-cat.wgsl), signal tracking and modes 16–17. |
 
 For the tree, send -1 in slots 0–7 when hidden or off screen. All six anchor
@@ -44,6 +44,7 @@ The bit test is in [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`.
 | 32 | Save nudge | A valid kind 4 edge starts a route beneath Save. The cat sits awake looking up. Clear the bit or remove the edge to release the nudge. [cat-climb.wgsl](../src/cat-climb.wgsl), `save_rect`, `nudge_start`, and `climb_draw`; [pointer-cat.wgsl](../src/pointer-cat.wgsl), nudge selection. |
 | 64 | Agent cat | The cat is the agent pointer: the host supplies the agent pointer as the overlay pointer, and the paw tip tracks it without lag. Reduced motion sits still at the pointer. Clearing the bit lands the cat at its current x before normal behaviour resumes. [cat-space.wgsl](../src/cat-space.wgsl), [pointer-cat.wgsl](../src/pointer-cat.wgsl). |
 | 128 | Agent click | A paw tap while the agent pointer clicks, and for 0.25 seconds after an agent click. Only with bit 64. |
+| 256 | Yarn ball | The yarn ball is out: the person throws it and the cat chases and bats it. The host clears it on "Put the yarn away" or after two minutes untouched. See Yarn input below. [cat-yarn.wgsl](../src/cat-yarn.wgsl). |
 
 Chase (no new bit): the host supplies the agent pointer as the overlay pointer only after the person's own pointer has been idle for 3 seconds; any movement, press, or scroll from the person restores theirs at once.
 
@@ -66,3 +67,18 @@ Ledge paws stand at the rectangle's top y, rather than inside it:
 [cat-act.wgsl](../src/cat-act.wgsl), `draw_stand`. The awake Save pose and the
 nap tail tucked under the chin are drawn in
 [art/make_cat.py](../art/make_cat.py), `look_up` and `curl_cat`.
+
+## Yarn input
+
+Behaviour mask bit 256 means the yarn is out; masks are clamped to 0..511.
+The host toggles this bit from its card and menu, and clears it after two minutes
+without interaction. `sc.buttons: u32`, beside `clicks` in the frame uniforms,
+uses bit 0 for primary held. Sprite 3 takes clicks while yarn is visible.
+The host must count these clicks as touches for its timeout.
+
+State row 17 is reserved for yarn: columns 0 position/velocity, 1 previous pointer
+and filtered velocity, 2 grabbed/opacity/unwind/bat cooldown, 3 clock/buttons.
+Rows 1..16 retain the hole scan. The grid height is 18. Sprite 3 replaces the
+second paw-print pair while visible. The cat and tree toy retain their own sprites.
+The thread is drawn in the same rectangle. Existing pounce, bat, and watch atlas
+poses remain available without duplicating cells.
