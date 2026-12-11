@@ -80,7 +80,7 @@ fn roam_start(x: f32, aim: vec2<f32>) -> Act {
 }
 // Save nudges use the same ledges and climb phases as roaming. q.z owns the route.
 fn save_rect() -> vec4<f32> {
-    if (sc_value(14u) <= 0.5) { return EDGE_NONE; }
+    if (!behaviour(32u)) { return EDGE_NONE; }
     for (var i = 0u; i < min(sc.edge_count,16u); i++) {
         let e = sc_edge(i);
         if (e.kind == 4u && e.rect.z > 0.0 && e.rect.w > 0.0) { return e.rect; }
