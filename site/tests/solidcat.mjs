@@ -171,7 +171,8 @@ async function freshColors(colorScheme) {
     const samples = await paintedSamples(page, png, [
       { name: 'panel', x: view.width - 40, y: view.height - 40 },
       { name: 'sidebar', x: sidebar.x + 60, y: sidebar.y },
-      { name: 'title', x: title.x, y: title.y },
+      // The handle centre is the tab label's text; the bar's empty middle is the surface.
+      { name: 'title', x: Math.round(view.width / 2), y: title.y },
       { name: 'accent', x: primary.x - 12, y: primary.y + 6 },
     ]);
     writeFileSync(resolve(directory, `solidcat-fresh-${mode}.json`), JSON.stringify({ samples, metrics, outside }, null, 2));
