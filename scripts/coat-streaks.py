@@ -17,7 +17,10 @@ weights = (.2126, .7152, .0722)
 def light(pixel):
     return sum(a*b for a, b in zip(pixel, weights))/255
 
-for name in ('tuxedo', 'calico'):
+for path in sorted((ROOT/'coats').glob('*.json')):
+    if path.name == 'coat.schema.json':
+        continue
+    name = path.stem
     coat = preview.check.load(ROOT/f'coats/{name}.json')
     differences = []
     for animation in layout['animations']:
@@ -45,7 +48,7 @@ for name in ('tuxedo', 'calico'):
                         q = (y*w+nx)*4
                         if mask[q] == 1 and mask[q+1] & 3 == 1 and atlas[q+3] >= 250:
                             # Patch edges are intentional colour changes, not streaks.
-                            if max(abs(a-b) for a,b in zip(centre_paint, paint(q))) > 2:
+                            if coat['stripes'] is None and max(abs(a-b) for a,b in zip(centre_paint, paint(q))) > 2:
                                 break
                             neighbours.append(light(preview.coat(atlas[q:q+4], mask[q:q+4], coat)))
                             break
@@ -54,5 +57,6 @@ for name in ('tuxedo', 'calico'):
                     differences.append(abs(value-sum(neighbours)/2))
     assert differences, f'{name}: no stripe/fur pairs measured'
     mean = sum(differences)/len(differences)
-    print(f'{name}: stripe/fur mean lightness difference {mean:.5f}, {len(differences)} pairs (limit 0.025)')
-    assert mean <= .025, f'{name}: stripe streaks exceed threshold'
+    limit = .025 if coat['stripes'] is None else .35
+    print(f'{name}: stripe/fur mean lightness difference {mean:.5f}, {len(differences)} pairs (limit {limit})')
+    assert mean <= limit, f'{name}: stripe streaks exceed threshold'
