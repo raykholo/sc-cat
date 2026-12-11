@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { interactiveCat } from './solidcat-cat.mjs';
+import { appScenes, WEBGPU_ARGS } from './solidcat-scenes.mjs';
 
 const [url, directory] = process.argv.slice(2);
 assert(url && directory, 'Pass the app URL and an evidence directory');
@@ -235,10 +236,11 @@ async function freshColors(colorScheme) {
   } finally { await browser.close(); }
 }
 
-async function session(locale) {
+async function session(locale, catOnly = false) {
   const de = locale.startsWith('de');
   const short = de ? 'de' : 'en';
-  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  const browser = await chromium.launch({ args: catOnly ? WEBGPU_ARGS : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  const catLines = [];
   const steps = [];
   const shots = [];
   try {
@@ -256,6 +258,14 @@ async function session(locale) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    if (catOnly) page.on('console', message => {
+      if (/cat:|overlay /i.test(message.text())) catLines.push(message.text());
+    });
+    if (catOnly) {
+      await page.goto(url);
+      const adapter = await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter()));
+      assert(adapter, `WebGPU adapter unavailable: ${JSON.stringify(WEBGPU_ARGS)}`);
+    }
     await navigateUntilUp(page, locale);
     const call = async (method, params) => {
       const reply = await page.evaluate(([m, p]) => window.solidcraft.request(m, p).then(r => ({ ok: r }), e => ({ error: String(e) })), [method, params]);
@@ -321,10 +331,12 @@ async function session(locale) {
       const names = Object.entries(prefs).filter(([key, value]) => /theme/i.test(key) && typeof value === 'string').map(([, value]) => value);
       assert(names.some(name => /^solidcat(-dark)?$/.test(name)), `theme preferences ${JSON.stringify(names)}`);
     });
-    // Run the overlay evidence once, in English, while the startup bowl is still open.
-    if (!de) await step('interactive cat in the startup bowl (EN only)', async () => {
+    if (catOnly) {
+      await appScenes({ page, call, directory, catLines, url });
       await interactiveCat({ page, call, click, directory });
-    });
+      assert.deepEqual(errors, [], 'EN WebGPU console errors');
+      return { locale, webgpu: true };
+    }
     await call('ui.click', { x: 800, y: 720 });
     await page.waitForTimeout(1500);
     await step('cat tree is the default navigator', async () => {
@@ -373,9 +385,16 @@ async function session(locale) {
     assert.deepEqual(steps.filter(s => s.includes('FAILED')), [], `${locale}: every step works`);
     assert.deepEqual(errors, [], `${locale}: console errors`);
     return result;
-  } finally { await browser.close(); }
+  } finally {
+    if (catOnly) {
+      console.log(`SolidCat WebGPU flags: ${JSON.stringify(WEBGPU_ARGS)}`);
+      console.log(catLines.join('\n') || 'No cat/overlay console lines received');
+      writeFileSync(resolve(directory, 'solidcat-webgpu-console.txt'), catLines.join('\n'));
+    }
+    await browser.close();
+  }
 }
 
 const fresh = [await freshColors('light'), await freshColors('dark')];
-const results = [await session('en-US'), await session('de-DE')];
+const results = [await session('en-US'), await session('de-DE'), await session('en-US', true)];
 console.log(JSON.stringify({ passed: true, fresh, results }));

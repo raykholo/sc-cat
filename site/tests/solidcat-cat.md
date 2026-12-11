@@ -24,3 +24,44 @@ Only explicitly supplied handles are used: `titlebar:solidcat`,
 `cat_overlay:switch`. Missing handles fail with their exact names; there is no
 coordinate or label fallback. Availability has not been verified against a live
 app here. No app build is present in this site repository.
+
+The overlay checks now use a separate English browser with WebGPU enabled;
+colour checks and the English/German navigator sessions retain their original
+Chromium flags. `solidcat-scenes.mjs` records the app before the existing menu,
+colour-difference, pet/feed, and energy checks. It asserts an actual WebGPU
+adapter, then running, loaded, and nonzero drawing console lines for each scene.
+Cat/overlay console lines and launch flags print even on failure; console text
+and a scene manifest are also uploaded by the existing always-run evidence step.
+
+New evidence (800×320, 12 fps; comparison GIFs 1600×320, README left):
+
+- `solidcat-app-pounce.gif` and `solidcat-app-vs-readme-pounce.gif`
+- `solidcat-app-walk-over.gif` and `solidcat-app-vs-readme-walk-over.gif`
+- `solidcat-app-stalk-hunt.gif` and `solidcat-app-vs-readme-stalk-hunt.gif`
+- `solidcat-app-scenes.json`, `solidcat-webgpu-console.txt`, and raw cropped PNGs
+
+Each scene reloads the actual app, preserving the startup bowl. The near pointer
+rests 230 points from the view's left edge for 14 seconds; the far pointer rests
+650 points from it for 20 seconds. Both sit 63 points above the bottom (the
+110-point default sprite sits eight points above it). The idle scene parks the
+pointer high in the view for 90 seconds. Capture aims for 12 fps; the manifest
+records actual capture cadence, and encoding preserves wall-clock duration if
+software rendering is slower. The full-width bottom strip includes entry and
+movement plus margin. A small DOM marker shows the actual stationary pointer,
+which browser screenshots otherwise omit.
+
+Timings were checked against the app checkout's vendor/solidcat/src/pointer-cat.wgsl
+and art/GAIT.md: quiet >1 second, watch >1.2 seconds, pounce 1.98 seconds,
+play eligibility before visit age 14 seconds, and default walk speed 42 pt/s.
+Sitting chooses another behavior after (6–10)/energy seconds. Rare stalk has a
+10% selection threshold before visit age 30 seconds. The shader's time-derived
+random function has no public seed override: pointer distance does not select
+pounce versus walk-over. These filenames identify requested scenes, not verified
+behavior classifications. Review the comparisons to establish which behavior
+actually occurred; the 90-second idle capture may contain no stalk. No shader
+state is patched to manufacture evidence.
+
+This lane has no built app, installed Playwright dependency, or Chromium, and
+network use is prohibited. Thus the proposed SwiftShader WebGPU flags and live
+recordings still require the Pages CI browser run; syntax checks alone do not
+establish GPU support or visual equivalence with the README.
