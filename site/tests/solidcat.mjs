@@ -164,11 +164,13 @@ async function freshColors(colorScheme) {
       return handle;
     };
     const primary = locate('start page primary button', /^home:new$|(?:start|welcome).*?(?:new|create)|(?:button:)?(?:file\.new|New (?:File|Project|Document))$/i);
-    // The start page's left column: an unselected navigation row (its most common colour is the column).
-    const panel = locate('left panel', /(?:sidebar|left_panel|panel:left)|^home:settings$/i);
+    // The start page's left column is drawn in the accent colour; an unselected row samples the column.
+    const sidebar = locate('left panel', /(?:sidebar|left_panel|panel:left)|^home:settings$/i);
+    const view = page.viewportSize();
     const title = locate('title bar', /(?:title_bar|titlebar|app_bar|appbar)/i);
     const samples = await paintedSamples(page, png, [
-      { name: 'panel', x: panel.x, y: panel.y },
+      { name: 'panel', x: view.width - 40, y: view.height - 40 },
+      { name: 'sidebar', x: sidebar.x + 60, y: sidebar.y },
       { name: 'title', x: title.x, y: title.y },
       { name: 'accent', x: primary.x - 12, y: primary.y + 6 },
     ]);
@@ -178,7 +180,7 @@ async function freshColors(colorScheme) {
     for (const sample of samples) {
       const detail = `${mode}: ${JSON.stringify(sample)}`;
       assert(!(sample.hue >= 195 && sample.hue <= 225 && sample.saturation > 0.35), `SolidCraft blue: ${detail}`);
-      if (sample.name === 'accent') {
+      if (sample.name === 'accent' || sample.name === 'sidebar') {
         assert(sample.hue >= 15 && sample.hue <= 35 && sample.saturation > 0.35, `expected orange accent: ${detail}`);
       } else if (colorScheme === 'light') {
         const targets = [[242, 231, 218], [251, 246, 240]];
