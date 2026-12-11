@@ -1,12 +1,19 @@
 name: Check
 
-# Builds the package and runs SolidCraft's own plugin checks on it (`solidcraft-cli plugin check`,
-# the same code Install runs), so a package the app would refuse never ships. Also the Oxford check.
+# Builds the package and runs SolidCat's own plugin checks on it (`solidcraft-cli plugin check`,
+# the code Install runs, which also compiles each shader against the host's real prelude), so a
+# package the app would refuse never ships. The CLI is built from the SolidCat line of the
+# SolidCraft fork (shaders@0.3, the view overlay, is not in a SolidCraft release yet). Also the
+# Oxford check.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      host:
+        description: The raykholo/solidcraft branch or commit whose plugin check to run
+        default: cat
 
 permissions:
   contents: read
@@ -14,17 +21,22 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Serial commas in our English text
         run: python3 scripts/oxford-check.py
       - name: Build the package
         run: bash build.sh
-      - name: SolidCraft's plugin check on the built package
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: raykholo/solidcraft
+          ref: ${{ inputs.host || 'cat' }}
+          path: host
+      - name: Build SolidCat's solidcraft-cli
+        working-directory: host
         run: |
-          gh release download -R tangency-labs/solidcraft --pattern 'solidcraft-cli-*-linux-x86_64.tar.gz' -D cli
-          tar -xzf cli/*.tar.gz -C cli
-          cli=$(find cli -type f -name solidcraft-cli | head -1)
-          "$cli" plugin check dist/cat-chases-mouse.zip
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p solidcraft-cli --locked
+      - name: SolidCat's plugin check on the built package
+        run: host/target/debug/solidcraft-cli plugin check dist/cat-chases-mouse.zip
