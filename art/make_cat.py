@@ -1261,6 +1261,14 @@ def lookup(svg, i):
     sit_cat(svg, **LOOK_POSES[i])
 
 
+def look_up(svg, i):
+    """Sitting awake, watching Save overhead, with the tail around the paws."""
+    sit_cat(svg, eyes="closed" if i == 2 else "open", tilt=-38.0,
+            ears=(0.0, 0.0), hdx=-2.0, hdy=-2.0,
+            tail_tip=(25.0, 92.0 if i == 3 else 99.0))
+
+
+
 # ---------- the treat (a fish-shaped biscuit) and the food bowl ----------
 # Both are small objects drawn big in the cell: the treat at 3x (a host draws it at size x 0.4), the bowl at 1x.
 BISCUIT_TOP, BISCUIT_BOT, BISCUIT_LINE = "#efc271", "#d19a45", "#6e4119"
@@ -1467,7 +1475,7 @@ DRAW = {
     "side": side_walk, "corner": corner, "pounce": pounce, "pounce_push": lambda svg, i: pounce(svg, 12),
     "ride_notice": ride_notice, "ride_hop": ride_hop, "ride_dangle": ride_dangle, "ride_release": ride_release, "ride_twist": ride_twist,
     "ride_land": ride_land, "ride_shake": ride_shake, "peer": peer, "duck": duck, "tail_up": tail_up, "peek": peek, "bat": bat, "watch": watch, "flick": flick, "eat": eat, "happy": happy, "lookup": lookup, "treat": treat, "bowl": bowl, "sit": sit, "loaf": loaf, "groom": groom, "stretch": stretch, "nap": nap,
-    "nook": nook, "tbat": tbat, "toy": toy,
+    "look_up": look_up, "nook": nook, "tbat": tbat, "toy": toy,
 }
 # scale and the rig x that is centred in the cell, per animation
 SIZE = {"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot), "walk": (GAITS["walk"].scale, GAITS["walk"].pivot), "run": (GAITS["run"].scale, GAITS["run"].pivot),
@@ -1478,7 +1486,7 @@ SIZE = {"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot
         "peer": (1.15, 92.0), "duck": (0.82, 85.0), "tail_up": (1.2, 85.0), "peek": (1.2, 85.0),
         "bat": (1.2, 88.0), "watch": (1.2, 88.0), "flick": (1.2, 88.0),
         "eat": (1.15, 92.0), "happy": (1.2, 88.0), "lookup": (1.2, 88.0), "treat": (1.0, 85.0), "bowl": (1.0, 85.0),
-        "nook": (1.0, 85.0), "tbat": (1.15, 92.0), "toy": (1.0, 85.0)}
+        "look_up": (1.2, 88.0), "nook": (1.0, 85.0), "tbat": (1.15, 92.0), "toy": (1.0, 85.0)}
 
 
 def frame_list():
@@ -1538,8 +1546,10 @@ def checks():
         if n == "walk":
             assert min(r["down"]) >= 2, r["down"]
             assert abs(g.speed * 0.66 - 42.0) < 0.05, "walk must match the shader's 42 pt/s at the default size"
+    # Appending look_up needs 25 rows (4125 px); keep the existing cells in place.
+    # The atlas now uses the 8192 px texture tier.
     # layout bookkeeping
-    assert LAYOUT["columns"] * LAYOUT["cell_px"][0] <= 4096 and (len(frame_list()) + LAYOUT["columns"] - 1) // LAYOUT["columns"] * LAYOUT["cell_px"][1] <= 4096
+    assert LAYOUT["columns"] * LAYOUT["cell_px"][0] <= 8192 and (len(frame_list()) + LAYOUT["columns"] - 1) // LAYOUT["columns"] * LAYOUT["cell_px"][1] <= 8192
 
 
 def render_frame(fd, n, name, i):

@@ -1,1 +1,4 @@
 dist/
+
+.lane/
+COMMIT_MSG.txt
