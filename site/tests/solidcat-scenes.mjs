@@ -33,6 +33,7 @@ export async function appScenes({ page, call, directory, catLines }) {
   try {
     for (const [name, seconds, distance] of [
       ['agent-cat', 12, 'agent'], ['agent-chase', 12, 'agent'],
+      ['yarn', 12, 'yarn'],
       ['coat-default', 12, 'coat'], ['coat-tabby', 12, 'coat'],
       ['coat-tuxedo', 12, 'coat'], ['coat-calico', 12, 'coat'],
       ['pounce', 14, 230], ['walk-over', 20, 650], ['stalk-hunt', 90, null], ['roam', 48, 'path'], ['nudge', 75, 'nudge'],
@@ -61,14 +62,15 @@ export async function appScenes({ page, call, directory, catLines }) {
       const nudge = distance === 'nudge';
       const coat = distance === 'coat' ? name.slice('coat-'.length) : null;
       const agent = distance === 'agent' ? name.slice('agent-'.length) : null;
-      const wholeView = roam || nudge || coat !== null || agent !== null;
+      const yarn = distance === 'yarn';
+      const wholeView = yarn || roam || nudge || coat !== null || agent !== null;
       const clip = wholeView ? { x, y, width, height } : { x, y: y + height - clipHeight, width, height: clipHeight };
       // The roam scene's scripted tour: bottom left, bottom right, up the right side, under the ribbon, across, and down the left.
       const tour = [[0.15, 0.92], [0.85, 0.92], [0.85, 0.5], [0.7, 0.08], [0.3, 0.08], [0.15, 0.5]]
         .map(([fx, fy]) => ({ x: Math.round(x + fx * width), y: Math.round(y + fy * height) }));
       // A still pointer near the entry gives coats time to walk over and settle.
       // Walking and sitting remain natural behaviors; review the captured GIF.
-      const pointer = (nudge || coat !== null || agent !== null) ? { x: x + 5, y: y + height - 5 } : roam ? tour[0] : distance === null ? { x: x + width / 2, y: y + 20 }
+      const pointer = (yarn || nudge || coat !== null || agent !== null) ? { x: x + 5, y: y + height - 5 } : roam ? tour[0] : distance === null ? { x: x + width / 2, y: y + 20 }
         : { x: x + Math.min(distance, width - 100), y: y + height - 63 };
       // Page screenshots omit the OS cursor: show a small marker at the real pointer.
       const point = async ({ x, y }) => {
@@ -89,6 +91,24 @@ export async function appScenes({ page, call, directory, catLines }) {
       if (coat !== null || agent !== null) {
         previousPrefs = await call('ui.prefs', {});
       }
+      const handleName = h => h.handle ?? h.name ?? h.id ?? '';
+      const yarnEvents = [];
+      let yarnBall;
+      const yarnHandle = async (predicate, description) => {
+        const handles = await call('ui.handles', {});
+        const target = handles.find(predicate);
+        assert(target, `yarn: missing ${description}; handles: ${JSON.stringify(handles)}`);
+        return handleName(target);
+      };
+      const pressHandle = async handle => {
+        const at = await call('ui.at', { handle });
+        assert(Array.isArray(at) && at.length === 2 && at.every(Number.isFinite), `yarn: position for ${handle}`);
+        await point({ x: at[0], y: at[1] });
+        await call('ui.click', { x: at[0], y: at[1] });
+      };
+      const openCatCard = async () => {
+        await pressHandle(await yarnHandle(h => handleName(h) === 'titlebar:solidcat', 'cat card'));
+      };
       let agentWork;
       const commands = [];
       try {
@@ -138,8 +158,46 @@ export async function appScenes({ page, call, directory, catLines }) {
             }
           })().then(() => null, error => error);
         }
+        if (yarn) await openCatCard();
+        let yarnStage = 0;
         // Wall-clock window stays bounded even when software WebGPU captures are slow.
         while (Date.now() - start < seconds * 1000) {
+          if (yarn && yarnStage === 0 && Date.now() - start >= 1000) {
+            await pressHandle(await yarnHandle(h => /^Yarn ball$/i.test(h.text ?? '') || /(?:menu|helper).*yarn/i.test(handleName(h)), 'Yarn ball button'));
+            await call('ui.key', { key: 'Escape' });
+            yarnEvents.push({ action: 'out', at: Date.now() - start });
+            yarnStage = 1;
+          }
+          if (yarn && yarnStage === 1 && Date.now() - start >= 2000) {
+            // Resolve the live ball, excluding the card's toggle, before real held-button input.
+            yarnBall = await yarnHandle(h => /yarn|ball/i.test(handleName(h))
+              && !/menu|button|titlebar|helper/i.test(handleName(h)), 'live yarn ball');
+            const at = await call('ui.at', { handle: yarnBall });
+            assert(Array.isArray(at) && at.length === 2 && at.every(Number.isFinite), 'yarn: live ball position');
+            await point({ x: at[0], y: at[1] });
+            await page.mouse.down();
+            try {
+              // Real primary-button state feeds sc.buttons bit 0 throughout the drag.
+              const direction = at[0] < x + width / 2 ? 1 : -1;
+              await page.mouse.move(Math.max(x + 20, Math.min(x + width - 20, at[0] + direction * width * 0.25)),
+                Math.max(y + 20, Math.min(y + height - 20, at[1] - height * 0.12)), { steps: 12 });
+            } finally {
+              await page.mouse.up();
+            }
+            yarnEvents.push({ action: 'fling', at: Date.now() - start, handle: yarnBall });
+            yarnStage = 2;
+          }
+          if (yarn && yarnStage === 2 && Date.now() - start >= 10000) {
+            await openCatCard();
+            await pressHandle(await yarnHandle(h => /Put the yarn away/i.test(h.text ?? '')
+              || /(?:menu|helper).*yarn/i.test(handleName(h)), 'Put the yarn away button'));
+            await call('ui.key', { key: 'Escape' });
+            await page.waitForTimeout(250);
+            const remaining = await call('ui.handles', {});
+            assert(!remaining.some(h => handleName(h) === yarnBall), 'yarn: ball must disappear after putting it away');
+            yarnEvents.push({ action: 'away', at: Date.now() - start });
+            yarnStage = 3;
+          }
           if (agent === 'chase' && !personMoved && Date.now() - start >= 4000) {
             // Only real person input ends the idle interval; agent requests above do not.
             const next = { x: x + width * 0.75, y: y + height * 0.65 };
@@ -157,6 +215,7 @@ export async function appScenes({ page, call, directory, catLines }) {
           count++;
           await page.waitForTimeout(Math.max(0, start + count * 1000 / 12 - Date.now()));
         }
+        if (yarn) assert.equal(yarnStage, 3, 'yarn: complete out, fling, and away sequence');
         let elapsedMs = Date.now() - start;
         if (agentWork) {
           const error = await agentWork;
@@ -194,7 +253,7 @@ export async function appScenes({ page, call, directory, catLines }) {
           });
         }
         const logs = catLines.slice(lineStart);
-        const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops, commands,
+        const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops, commands, yarnEvents,
           actualFps: count * 1000 / elapsedMs, console: logs };
         evidence.scenes.push(record);
         const reference = resolve(media, `${name}.gif`);
