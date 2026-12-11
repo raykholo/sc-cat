@@ -22,7 +22,7 @@ listed below. Coordinates use view points. The x axis points rightward; the y ax
 | 11 | refused-y | Refused action position y; must be nonnegative for a reaction. [pointer-cat.wgsl](../src/pointer-cat.wgsl), mode 14. |
 | 12 | orbit-spin | Signed spin: magnitude above 0.15 turns the seated cat toward the spin and selects its watching pose. [pointer-cat.wgsl](../src/pointer-cat.wgsl), `pose_at` and reaction selection. |
 | 13 | local-hour | Local hour; night is 22:00 through before 06:00. [cat-space.wgsl](../src/cat-space.wgsl), `night_nap`. |
-| 14 | save-nudge | Behaviour bit mask, despite the declared ID. Clamped to 0–63 and converted to an unsigned integer. [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`. |
+| 14 | save-nudge | Behaviour bit mask, despite the declared ID. Clamped to 0–255 and converted to an unsigned integer. [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`. |
 | 15 | action | A changed nonzero value triggers an action: positive pets the cat; negative feeds it. Change the value for another action. [pointer-cat.wgsl](../src/pointer-cat.wgsl), signal tracking and modes 16–17. |
 
 For the tree, send -1 in slots 0–7 when hidden or off screen. All six anchor
@@ -42,6 +42,10 @@ The bit test is in [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`.
 | 8 | Paw prints | Leave temporary prints while walking on free ground; disabled with reduced motion. [pointer-cat.wgsl](../src/pointer-cat.wgsl), state texels 13–14 and print drawing. |
 | 16 | Night nap | Encourage a nap after quiet at night and prolong the tree nap. [cat-space.wgsl](../src/cat-space.wgsl), `night_nap`; [pointer-cat.wgsl](../src/pointer-cat.wgsl), night nap selection; [cat-tree.wgsl](../src/cat-tree.wgsl), phase 5. |
 | 32 | Save nudge | A valid kind 4 edge starts a route beneath Save. The cat sits awake looking up. Clear the bit or remove the edge to release the nudge. [cat-climb.wgsl](../src/cat-climb.wgsl), `save_rect`, `nudge_start`, and `climb_draw`; [pointer-cat.wgsl](../src/pointer-cat.wgsl), nudge selection. |
+| 64 | Agent cat | The cat is the agent pointer: the host supplies the agent pointer as the overlay pointer, and the paw tip tracks it without lag. Reduced motion sits still at the pointer. Clearing the bit lands the cat at its current x before normal behaviour resumes. [cat-space.wgsl](../src/cat-space.wgsl), [pointer-cat.wgsl](../src/pointer-cat.wgsl). |
+| 128 | Agent click | A paw tap while the agent pointer clicks, and for 0.25 seconds after an agent click. Only with bit 64. |
+
+Chase (no new bit): the host supplies the agent pointer as the overlay pointer only after the person's own pointer has been idle for 3 seconds; any movement, press, or scroll from the person restores theirs at once.
 
 ## Edges
 

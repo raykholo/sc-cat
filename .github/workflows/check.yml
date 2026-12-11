@@ -38,6 +38,8 @@ jobs:
             chmod +x .lane/bin/magick
             echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
           fi
+      - name: Agent paw placement regression
+        run: python3 scripts/agent-placement-sim.py
       - name: Build the package
         run: bash build.sh
       - name: Preserve coat previews
