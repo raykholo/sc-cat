@@ -76,10 +76,9 @@ When following the system appearance, select the Day slot first. The choice is s
 with the appearance preferences; the Night slot keeps its existing theme.
 The plugin package also offers these palettes under their SolidCat names.
 
-`FORK.patch` adds the three palettes to the app's embedded themes, enabled only for
-SolidCat builds. Apply it to the SolidCraft fork's `cat` branch before building the
-site: browser builds use embedded themes rather than reading plugin theme files
-from disk. Cream remains the default day theme. The site browser proof records
+The three palettes are embedded in the app itself (the SolidCraft fork's `cat-daybg`
+branch), enabled only for SolidCat builds: browser builds use embedded themes rather than
+reading plugin theme files from disk. Cream remains the default day theme. The site browser proof records
 `solidcat-day-{cream,peach,apricot,orange}.png` in the existing evidence upload.
 Run `python3 scripts/day-contrast.py` to check the four palettes' text and accent
 contrast against their panels.
