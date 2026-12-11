@@ -733,7 +733,7 @@ def stretch(svg, i):
 
 # ---------- curl up to sleep ----------
 def curl_cat(svg, c, br=0.0, tw=0.0):
-    """c = 0 loaf, 0.5 half curled, 1 curled with the tail over the nose; br breathes; tw twitches an ear."""
+    """c = 0 loaf, 0.5 half curled, 1 curled with the tail tucked under the chin; br breathes; tw twitches an ear."""
     cx = 86.0
     ry = 14.8 + 4.5 * c
     rx = 34.5 - 5.0 * c
@@ -762,12 +762,12 @@ def curl_cat(svg, c, br=0.0, tw=0.0):
     inner2.n = svg.n + 900
     paws = path_from(ellipse_pts(cx + 29, cy + ry * 0.78, 8.2, 3.4))
     svg.path(paws, WHITE)
+    # tail: along the ground and round the front of the paws, its tip tucked under the chin. It is
+    # drawn before the head, so the face (closed eyes, nose) always shows above it.
+    wrap = [(cx - 31, cy + 5.0), (cx - 20, cy + ry * 0.8 - 3.5), (cx + 4, cy + ry * 0.8 - 3.2), (cx + 26, cy + ry * 0.8 - 3.6)]
+    tip = (cx + lerp(30.0, 36.0, c), cy + ry * 0.8 - lerp(3.5, 5.5, c))
+    tail(svg, (cx - 30, cy + 3.0), wrap[1:] + [tip], w=6.4)
     head(svg, hx, hy, tilt=lerp(-2.0, 38.0, c), eyes="half" if c < 0.2 else "closed", ear_l=tw * 0.4 - 4 * c, ear_r=tw - 5 * c, scale=0.98)
-    # tail: along the ground, round the front, tip over the nose
-    wrap = [(cx - 31, cy + 5.0), (cx - 20, cy + ry * 0.8 - 3.5), (cx + 4, cy + ry * 0.8 - 3.2), (cx + 30, cy + ry * 0.8 - 3.5)]
-    tip = (cx + 41, lerp(cy + ry * 0.8 - 3.5, cy - 3.0, c))
-    pts = [(lerp(wp[0], wp[0], c), wp[1]) for wp in wrap] + [tip]
-    tail(svg, (cx - 30, cy + 3.0), pts[1:], w=6.4)
 
 
 def nap(svg, i):
