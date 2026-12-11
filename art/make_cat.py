@@ -1470,7 +1470,21 @@ def side_walk(svg, i):
     draw_gait(svg, g, i / g.N, kind="side")
 
 
+def yarn(svg, i):
+    radius = 13 - (i // 4)*2
+    angle = (i % 4)*90
+    svg.body.append(f'<g transform="rotate({angle} 85 55)">')
+    svg.body.append(f'<circle cx="85" cy="55" r="{radius}" fill="#b060bc" stroke="#543653" stroke-width="1.5"/>')
+    for offset in (-6, 0, 6):
+        svg.path(f'M {85-radius+2} {55+offset} Q 85 {43+offset} {85+radius-2} {55+offset}', 'none', '#ecd0ed', 1.4)
+    svg.body.append('</g>')
+
+def thread(svg, i):
+    svg.path('M 65 55 Q 75 49 85 55 T 105 55', 'none', '#b060bc', 1.5)
+
+
 DRAW = {
+    "yarn": yarn, "thread": thread,
     "walk": gait_draw("walk"), "run": gait_draw("run"), "stalk": gait_draw("stalk"),
     "side": side_walk, "corner": corner, "pounce": pounce, "pounce_push": lambda svg, i: pounce(svg, 12),
     "ride_notice": ride_notice, "ride_hop": ride_hop, "ride_dangle": ride_dangle, "ride_release": ride_release, "ride_twist": ride_twist,
@@ -1478,7 +1492,7 @@ DRAW = {
     "look_up": look_up, "nook": nook, "tbat": tbat, "toy": toy,
 }
 # scale and the rig x that is centred in the cell, per animation
-SIZE = {"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot), "walk": (GAITS["walk"].scale, GAITS["walk"].pivot), "run": (GAITS["run"].scale, GAITS["run"].pivot),
+SIZE = {"yarn": (1.0, 85.0), "thread": (1.0, 85.0),"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot), "walk": (GAITS["walk"].scale, GAITS["walk"].pivot), "run": (GAITS["run"].scale, GAITS["run"].pivot),
         "stalk": (GAITS["stalk"].scale, GAITS["stalk"].pivot),
         "pounce": (1.12, 82.0), "pounce_push": (1.12, 82.0),
         **{k: (1.0, 85.0) for k in ("ride_notice", "ride_hop", "ride_dangle", "ride_release", "ride_twist", "ride_land", "ride_shake")}, "sit": (1.2, 88.0), "loaf": (1.2, 90.0), "groom": (1.2, 90.0),

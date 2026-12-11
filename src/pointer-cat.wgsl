@@ -34,6 +34,7 @@ fn pounce_at(age: f32) -> vec2<f32> {
     return vec2<f32>(11.0,1.0);
 }
 fn state(px: ScStatePixel) -> vec4<f32> {
+    if (px.texel.y == 17u) { return yarn_state(px.texel.x); }
     if (px.texel.y >= 1u) { return hole_scan(px.texel); }   // rows 1 and up: the hole scan
     let v = view_pt(); let s = cat_size(); let k = s.x/170.0;
     let clock = sc.time % 8.0; let clicks = f32(sc.clicks % 1024u);
@@ -214,7 +215,7 @@ let started_visit = b.y == 0.0 && mode == 1.0;
     else if (ac.a.x == A_HOLE) { ac = hole_update(ac,dt); }
     else if (ac.a.x == A_IDLE) { ac = idle_update(ac,dt,v,moved); }
     else if (ac.a.x == A_TREE) { ac = tree_update(ac,dt,v,moved,tr); }
-    else if (!reduced) {
+    else if (!reduced && !behaviour(256u)) {
         let rs = ride_scale(); let gy = floor_y();
         if (started_visit) { flags = flags & ~1u; }
         // the idle visit: to the cat tree when the host shows one, else to the view gizmo
@@ -253,6 +254,15 @@ let started_visit = b.y == 0.0 && mode == 1.0;
             } else { mode = 2.0; }
         }
         if (ac.a.x != 0.0) { mode = 15.0; }
+    }
+    // Yarn overrides pointer and tree play; naps, Save, and agent signals win.
+    if (behaviour(256u) && !behaviour(64u) && button.z <= 0.0 && s_mode != 3.0 && s_mode != 16.0 && s_mode != 17.0 && ac.a.x == 0.0) {
+        let ball = textureLoad(sc_state_prev,vec2<i32>(0,17),0);
+        let aim = clamp(ball.x-face*40.0*k,s.x*0.5,v.x-s.x*0.5);
+        face = select(-1.0,1.0,ball.x >= x);
+        let step_x = x+clamp(aim-x,-RUN_SPEED*k*dt,RUN_SPEED*k*dt);
+        if (free_at(step_x)) { x = step_x; }
+        mode = select(6.0,8.0,abs(aim-x) < 3.0);
     }
     // Placement must check the swept path as well as a free destination.
     if (ac.a.x == 0.0 && floor_obstacle(s_x,x).z > 0.0) {
@@ -340,6 +350,7 @@ fn print_overlay(px: ScSpritePixel) -> vec4<f32> {
 }
 fn place(i: u32) -> ScSprite {
     if (i == 1u) { return toy_place(); }   // the cat tree's toy, whenever the tree is there
+    if (i == 3u && yarn_visible()) { return yarn_place(); }
     if (i == 2u || i == 3u) { return print_place(i); }
     if (i > 3u) { return ScSprite(vec4<f32>(0.0),0u,0u); }
     let ac = act_load(false);
@@ -350,7 +361,9 @@ fn place(i: u32) -> ScSprite {
     }
     let b = textureLoad(sc_state,vec2<i32>(0,0),0); let s = cat_size();
     var x = cat_x(b); var show = b.y != 0.0;
-    if (sc.reduced_motion > 0.5) { x = free_spot(false); show = x >= 0.0; }
+    if (sc.reduced_motion > 0.5) {
+        x = select(free_spot(false),x,behaviour(256u)); show = x >= 0.0 && free_at(x);
+    }
     else {
         if (b.y == 1.0 || b.y == 5.0) { x = snap(x,b.w,WALK,WALK_STRIDE); }
         if (b.y == 6.0) { x = snap(x,b.w,RUN,RUN_STRIDE); }
@@ -393,6 +406,11 @@ fn pose(mode: f32, x: f32, age: f32, face: f32, seed: f32) -> f32 {
 fn pose_at(mode: f32, x: f32, yc: f32, age: f32, face: f32, seed: f32) -> f32 {
 
     let s = cat_size(); let t = sc.time;
+    if (behaviour(256u) && mode == 8.0) {
+        let ball = textureLoad(sc_state,vec2<i32>(2,17),0);
+        if (ball.w > 2.5) { return BAT.x+min(BAT.y-1.0,floor((3.0-ball.w)*BAT.z)); }
+        return WATCH.x+floor(sc.time*WATCH.z)%WATCH.y;
+    }
 if (mode == 16.0) { return SIT.x+4.0; }
 if (mode == 17.0) { return EAT.x+floor(age*EAT.z)%EAT.y; }
     if (mode == 14.0) {
@@ -435,6 +453,7 @@ if (mode == 17.0) { return EAT.x+floor(age*EAT.z)%EAT.y; }
     return rest(SIT.x,floor(t*SIT.z)%4.0,4.0,7.0,9.0,ear,near,seed);
 }
 fn overlay(px: ScSpritePixel) -> vec4<f32> {
+    if (px.index == 3u && yarn_visible()) { return yarn_overlay(px); }
     if (px.index == 2u || px.index == 3u) { return print_overlay(px); }
     if (px.index == 1u) { return toy_overlay(px); }
     let ac = act_load(false);
@@ -452,6 +471,7 @@ fn overlay(px: ScSpritePixel) -> vec4<f32> {
     let b = textureLoad(sc_state,vec2<i32>(0,0),0);
     let j = textureLoad(sc_state,vec2<i32>(3,0),0);
     var n = NAP.x+2.0;
+    if (behaviour(256u)) { n = WATCH.x; }
     if (sc.reduced_motion < 0.5) { n = pose(b.y,cat_x(b),b.z,b.w,j.z); }
     var draw_face = b.w;
     if (b.y == 14.0 && b.z < 0.65 && length(vec2<f32>(sc_value(10u),sc_value(11u))-vec2<f32>(cat_x(b),floor_y())) < cat_size().x*2.0) { draw_face = -draw_face; }

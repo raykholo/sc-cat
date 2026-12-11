@@ -75,3 +75,5 @@ MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
 [SolidCat](https://github.com/raykholo/solidcat) is a whole build of SolidCraft with this cat bundled as a
 built-in plugin. It adds a Cat Tree navigator and a cat theme too. Try it in your browser:
 **https://raykholo.github.io/solidcat/**
+
+Yarn play uses a draggable ball with a trailing thread; its harness recording is pending host input support.
