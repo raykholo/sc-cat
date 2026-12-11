@@ -1,30 +1,25 @@
 SolidCat startup check
 
 `solidcat.mjs` starts a single 30 s deadline before navigation in each fresh
-light/dark profile and each language session. It requires the API, removal of
-`#solidcraft_loading`, and two nonempty `ui.handles` replies. The second reply
-must arrive within 2 s. Failures report the last completed stage and the last
-console message. The deadline runs in Node so a blocked browser thread cannot
-block the timeout.
+light/dark profile and each language session. After the API is installed, it
+checks `window.__solidcraft.startup`. When present, only `startup.ready === true`
+passes the readiness gate. The app latches readiness after two completed frames
+and startup settlement; `lastStep` identifies pending work (`frames`, `viewport`,
+`initialFile`, `files`, `restoration`, or `ready`). Once observed, the snapshot
+remains required even if it subsequently disappears.
 
-Reference inspection: `apps/solidcraft-web/src/main.rs` removes the loading
-overlay after `runner.start` returns (around line 1927). This is earlier than
-settled startup. `apps/solidcraft-web/src/api.rs` queues requests and polls replies
-from shell logic; `crates/ui-egui/src/control.rs` publishes handles from the
-previous UI frame. No completed-frame counter or settled-startup signal is
-exposed by that web host. The two replies prove live UI logic with previously
-published UI. They do not prove two GPU frames or completed shader compilation.
+On older builds without the snapshot, the check falls back to removal of
+`#solidcraft_loading`. Both paths then require two nonempty `ui.handles` replies;
+the second reply must arrive within 2 s and the entire check must finish within
+the original 30 s deadline. The deadline runs in Node so a blocked browser thread
+cannot block the timeout.
 
-FORK.patch follow-up (app-side text)
+Each profile logs `readiness path: startup snapshot` or
+`readiness path: overlay + two-handles fallback (startup snapshot absent)` when
+the gate passes, followed by `startup check passed via ...` after both replies.
+Failures include the selected path, the latest observed `startup.lastStep` and
+`frames` (or that no snapshot was observed), the last stage, and console message.
 
-In `apps/solidcraft-web/src/main.rs`, add a per-Shell completed-frame counter
-and a latched readiness state, initially false. Publish a read-only
-`window.__solidcraft.startup` snapshot containing `frames`, `ready`, and
-`lastStep`. Advance the counter only after a completed UI/render cycle. Set
-`ready` only after at least two completed frames and settlement of the web
-startup tasks. These include viewport pipeline preparation and pending initial
-file restoration. Use the same pipeline settlement criterion as the desktop
-`self.setup.settled()` gate; expose the pending task as `lastStep`. Request a
-second repaint during startup. Do not set readiness when the API is installed
-or when `runner.start` returns. Then replace this test's overlay fallback with
-that snapshot's readiness gate and retain the bounded second handle query.
+The fallback proves live UI logic with previously published handles. The overlay
+is removed after `runner.start`, before startup settles, so that path does not
+prove two completed GPU frames or completed shader compilation.

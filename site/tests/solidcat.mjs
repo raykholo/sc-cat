@@ -14,11 +14,13 @@ const PI = Math.PI;
 const ISO = { yaw: -PI / 4, pitch: Math.atan(1 / Math.SQRT2) };
 const close = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.03;
 
-// The web loading overlay is dismissed after runner.start, before startup work settles.
+// Prefer the app's settled-startup snapshot; older hosts only expose the overlay.
 // Published handles come from the previous UI frame; two replies also exercise live logic.
 async function navigateUntilUp(page, profile) {
   let last = 'navigation not started';
   let note = 'no console message';
+  let startupDetail = 'startup snapshot not observed';
+  let readinessPath = 'undetermined';
   const consoleNote = message => { note = message.text().slice(-400); };
   page.on('console', consoleNote);
   const within = (work, ms, label) => {
@@ -34,22 +36,47 @@ async function navigateUntilUp(page, profile) {
       await page.goto(url, { timeout: 30000 });
       last = 'document loaded; waiting for the API';
       await page.waitForFunction(() => typeof window.solidcraft?.request === 'function', null, { timeout: 30000 });
-      last = 'API installed; waiting for loading overlay to disappear';
-      await page.waitForFunction(() => !document.getElementById('solidcraft_loading'), null, { timeout: 30000 });
+      last = 'API installed; waiting for startup readiness';
+      let snapshotSeen = false;
+      while (true) {
+        const state = await page.evaluate(() => {
+          const startup = window.__solidcraft?.startup;
+          return {
+            startup: startup == null ? null : {
+              ready: startup.ready, lastStep: startup.lastStep, frames: startup.frames,
+            },
+            overlayGone: !document.getElementById('solidcraft_loading'),
+          };
+        });
+        if (state.startup !== null) {
+          snapshotSeen = true;
+          readinessPath = 'startup snapshot';
+          startupDetail = `startup.lastStep=${state.startup.lastStep}; frames=${state.startup.frames}`;
+          last = `waiting for startup.ready === true; ${startupDetail}`;
+          if (state.startup.ready === true) break;
+        } else if (!snapshotSeen) {
+          readinessPath = 'overlay + two-handles fallback (startup snapshot absent)';
+          last = 'startup snapshot absent; waiting for loading overlay to disappear';
+          if (state.overlayGone) break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      console.log(`${profile}: readiness path: ${readinessPath}; ${startupDetail}`);
       const query = async () => {
         const reply = await page.evaluate(() => window.solidcraft.request('ui.handles', {}));
         const handles = typeof reply === 'string' ? JSON.parse(reply) : reply;
         assert(Array.isArray(handles) && handles.length > 0, `no published UI handles: ${JSON.stringify(handles)}`);
         return handles.length;
       };
-      last = 'loading overlay gone; waiting for first UI handle reply';
+      last = 'readiness gate passed; waiting for first UI handle reply';
       const count = await query();
       last = `first UI handle reply (${count} handles); waiting for second reply within 2 s`;
       await within(query(), 2000, 'second UI handle query did not answer within 2 s');
       last = 'two nonempty UI handle replies received';
+      console.log(`${profile}: startup check passed via ${readinessPath}`);
     })(), 30000, 'app did not become responsive within 30 s of navigation');
   } catch (error) {
-    throw new Error(`${profile}: ${error.message}; last seen: ${last}; console: ${note}`);
+    throw new Error(`${profile}: ${error.message}; readiness path: ${readinessPath}; ${startupDetail}; last seen: ${last}; console: ${note}`);
   } finally {
     page.off('console', consoleNote);
   }
