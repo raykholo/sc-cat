@@ -32,7 +32,7 @@ export async function appScenes({ page, call, directory, catLines }) {
   };
   try {
     for (const [name, seconds, distance] of [
-      ['pounce', 14, 230], ['walk-over', 20, 650], ['stalk-hunt', 90, null],
+      ['pounce', 14, 230], ['walk-over', 20, 650], ['stalk-hunt', 90, null], ['roam', 48, 'path'],
     ]) {
       const lineStart = catLines.length;
       // A new app instance resets the visit; do not click the cat or alter its shader.
@@ -50,40 +50,61 @@ export async function appScenes({ page, call, directory, catLines }) {
       const [x, y, width, height] = viewport;
       // Full-width bottom strip retains entry, approach, and hunt with margin.
       const clipHeight = Math.min(height, width * 320 / 800);
-      const clip = { x, y: y + height - clipHeight, width, height: clipHeight };
-      const pointer = distance === null ? { x: x + width / 2, y: y + 20 }
+      // Roaming is judged over the whole view; the other scenes keep the bottom strip.
+      const roam = distance === 'path';
+      const clip = roam ? { x, y, width, height } : { x, y: y + height - clipHeight, width, height: clipHeight };
+      // The roam scene's scripted tour: bottom left, bottom right, up the right side, under the ribbon, across, and down the left.
+      const tour = [[0.15, 0.92], [0.85, 0.92], [0.85, 0.5], [0.7, 0.08], [0.3, 0.08], [0.15, 0.5]]
+        .map(([fx, fy]) => ({ x: Math.round(x + fx * width), y: Math.round(y + fy * height) }));
+      const pointer = roam ? tour[0] : distance === null ? { x: x + width / 2, y: y + 20 }
         : { x: x + Math.min(distance, width - 100), y: y + height - 63 };
-      await page.mouse.move(pointer.x, pointer.y);
-      await call('ui.move', pointer);
       // Page screenshots omit the OS cursor: show a small marker at the real pointer.
-      await page.evaluate(({ x, y }) => {
-        const marker = document.createElement('div');
-        marker.style.cssText = `position:fixed;left:${x - 3}px;top:${y - 3}px;width:6px;height:6px;border:1px solid white;border-radius:50%;background:black;pointer-events:none;z-index:2147483647`;
-        document.body.append(marker);
-      }, pointer);
+      const point = async ({ x, y }) => {
+        await page.mouse.move(x, y, { steps: 8 });
+        await call('ui.move', { x, y });
+        await page.evaluate(({ x, y }) => {
+          let marker = document.getElementById('scene-pointer');
+          if (!marker) {
+            marker = document.createElement('div');
+            marker.id = 'scene-pointer';
+            document.body.append(marker);
+          }
+          marker.style.cssText = `position:fixed;left:${x - 3}px;top:${y - 3}px;width:6px;height:6px;border:1px solid white;border-radius:50%;background:black;pointer-events:none;z-index:2147483647`;
+        }, { x, y });
+      };
+      await point(pointer);
+      const stops = [];
       const frames = resolve(directory, `solidcat-app-${name}-frames`);
       mkdirSync(frames, { recursive: true });
       const start = Date.now();
       let count = 0;
       // Wall-clock window stays bounded even when software WebGPU captures are slow.
       while (Date.now() - start < seconds * 1000) {
+        // The tour moves to its next stop every 8 s.
+        const stop = roam ? Math.min(tour.length - 1, Math.floor((Date.now() - start) / 8000)) : 0;
+        if (roam && stops.length <= stop) {
+          stops.push({ at: Date.now() - start, pointer: tour[stop] });
+          await point(tour[stop]);
+        }
         await page.screenshot({ path: resolve(frames, `${String(count).padStart(5, '0')}.png`), clip });
         count++;
         await page.waitForTimeout(Math.max(0, start + count * 1000 / 12 - Date.now()));
       }
       const elapsedMs = Date.now() - start;
       const logs = catLines.slice(lineStart);
-      const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip,
+      const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops,
         actualFps: count * 1000 / elapsedMs, console: logs };
       evidence.scenes.push(record);
       const reference = resolve(media, `${name}.gif`);
-      const header = readFileSync(reference);
-      const w = header.readUInt16LE(6), h = header.readUInt16LE(8);
+      // The roam scene has no README reference: it keeps the view's shape at 960 wide.
+      const header = roam ? null : readFileSync(reference);
+      const w = roam ? 960 : header.readUInt16LE(6);
+      const h = roam ? 2 * Math.round(960 * clip.height / clip.width / 2) : header.readUInt16LE(8);
       const app = resolve(directory, `solidcat-app-${name}.gif`);
       await encode(['-framerate', String(record.actualFps), '-i', resolve(frames, '%05d.png'),
         '-filter_complex', `[0:v]fps=12,scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,split[a][b];[a]palettegen[p];[b][p]paletteuse`,
         '-loop', '0', app]);
-      await encode(['-stream_loop', '-1', '-i', reference, '-i', app,
+      if (!roam) await encode(['-stream_loop', '-1', '-i', reference, '-i', app,
         '-filter_complex', '[0:v]fps=12,setpts=PTS-STARTPTS[l];[1:v]fps=12,setpts=PTS-STARTPTS[r];[l][r]hstack=shortest=1,split[a][b];[a]palettegen[p];[b][p]paletteuse',
         '-loop', '0', resolve(directory, `solidcat-app-vs-readme-${name}.gif`)]);
       assert(logs.some(l => /cat: running/.test(l)), `${name}: cat never running; see WebGPU console log`);
