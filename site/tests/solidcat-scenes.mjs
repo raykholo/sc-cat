@@ -40,14 +40,17 @@ export async function appScenes({ page, call, directory, catLines }) {
       // A new app instance resets the visit; do not click the cat or alter its shader.
       await page.reload();
       await page.waitForFunction(() => typeof window.solidcraft?.request === 'function');
-      await page.waitForFunction(async () => {
+      // A fresh instance opens on the start page, where ui.inspect has no viewport: close it, then read
+      // the viewport from the same inspect that saw it.
+      const seen = await page.waitForFunction(async () => {
         try {
+          await window.solidcraft.request('ui.home', { open: false }).catch(() => null);
           const value = await window.solidcraft.request('ui.inspect', {});
           const state = typeof value === 'string' ? JSON.parse(value) : value;
-          return !!state.viewport;
+          return Array.isArray(state.viewport) && state.viewport.length === 4 ? state.viewport : false;
         } catch { return false; }
-      });
-      const { viewport } = await call('ui.inspect', {});
+      }, null, { polling: 250, timeout: 60000 });
+      const viewport = await seen.jsonValue();
       assert(Array.isArray(viewport) && viewport.length === 4, 'ui.inspect viewport [x,y,w,h]');
       const [x, y, width, height] = viewport;
       // Full-width bottom strip retains entry, approach, and hunt with margin.
