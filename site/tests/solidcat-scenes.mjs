@@ -32,6 +32,7 @@ export async function appScenes({ page, call, directory, catLines }) {
   };
   try {
     for (const [name, seconds, distance] of [
+      ['agent-cat', 12, 'agent'], ['agent-chase', 12, 'agent'],
       ['coat-default', 12, 'coat'], ['coat-tabby', 12, 'coat'],
       ['coat-tuxedo', 12, 'coat'], ['coat-calico', 12, 'coat'],
       ['pounce', 14, 230], ['walk-over', 20, 650], ['stalk-hunt', 90, null], ['roam', 48, 'path'], ['nudge', 75, 'nudge'],
@@ -59,14 +60,15 @@ export async function appScenes({ page, call, directory, catLines }) {
       const roam = distance === 'path';
       const nudge = distance === 'nudge';
       const coat = distance === 'coat' ? name.slice('coat-'.length) : null;
-      const wholeView = roam || nudge || coat !== null;
+      const agent = distance === 'agent' ? name.slice('agent-'.length) : null;
+      const wholeView = roam || nudge || coat !== null || agent !== null;
       const clip = wholeView ? { x, y, width, height } : { x, y: y + height - clipHeight, width, height: clipHeight };
       // The roam scene's scripted tour: bottom left, bottom right, up the right side, under the ribbon, across, and down the left.
       const tour = [[0.15, 0.92], [0.85, 0.92], [0.85, 0.5], [0.7, 0.08], [0.3, 0.08], [0.15, 0.5]]
         .map(([fx, fy]) => ({ x: Math.round(x + fx * width), y: Math.round(y + fy * height) }));
       // A still pointer near the entry gives coats time to walk over and settle.
       // Walking and sitting remain natural behaviors; review the captured GIF.
-      const pointer = (nudge || coat !== null) ? { x: x + 5, y: y + height - 5 } : roam ? tour[0] : distance === null ? { x: x + width / 2, y: y + 20 }
+      const pointer = (nudge || coat !== null || agent !== null) ? { x: x + 5, y: y + height - 5 } : roam ? tour[0] : distance === null ? { x: x + width / 2, y: y + 20 }
         : { x: x + Math.min(distance, width - 100), y: y + height - 63 };
       // Page screenshots omit the OS cursor: show a small marker at the real pointer.
       const point = async ({ x, y }) => {
@@ -84,10 +86,17 @@ export async function appScenes({ page, call, directory, catLines }) {
       };
       await point(pointer);
       let previousPrefs;
-      if (coat !== null) {
+      if (coat !== null || agent !== null) {
         previousPrefs = await call('ui.prefs', {});
       }
+      let agentWork;
+      const commands = [];
       try {
+        if (agent !== null) {
+          await call('ui.prefs', { cat_agent: agent });
+          assert.equal((await call('ui.prefs', {})).cat_agent, agent, `${name}: agent preference must round-trip`);
+          await call('ui.agent_cursor', { show: true });
+        }
         if (coat !== null) {
           await call('ui.prefs', { cat_coat: coat });
           const prefs = await call('ui.prefs', {});
@@ -105,8 +114,39 @@ export async function appScenes({ page, call, directory, catLines }) {
         mkdirSync(frames, { recursive: true });
         const start = Date.now();
         let count = 0;
+        let personMoved = false;
+        if (agent !== null) {
+          // Start requests without blocking frame capture. Each reply must arrive before
+          // the next command starts; attach the error handler immediately.
+          agentWork = (async () => {
+            const work = [
+              ['solid.box', { body_name: 'Agent box', width: 20, depth: 20, height: 20, center: [0, 0, 10] }],
+              ['solid.cylinder', { body_name: 'Agent cylinder', radius: 8, height: 25, center: [30, 0, 0] }],
+              ['solid.sphere', { body_name: 'Agent sphere', radius: 10, center: [-30, 0, 10] }],
+            ];
+            for (const [index, [command, params]] of work.entries()) {
+              await page.waitForTimeout(Math.max(0, start + index * 3000 - Date.now()));
+              const result = await call('engine.execute', { command, params });
+              assert(result != null && result.error == null && result.ok !== false && result.success !== false,
+                `${name}: ${command} must complete: ${JSON.stringify(result)}`);
+              commands.push({ command, completedAt: Date.now() - start, result });
+              if (agent === 'cat') {
+                const handles = await call('ui.handles', {});
+                assert(!handles.some(h => /agent[_:]?(cursor|arrow)|(cursor|arrow)[_:]?agent/i.test(h.handle ?? h.name ?? h.id ?? '')),
+                  `${name}: agent arrow handle must be absent while the cat is the pointer`);
+              }
+            }
+          })().then(() => null, error => error);
+        }
         // Wall-clock window stays bounded even when software WebGPU captures are slow.
         while (Date.now() - start < seconds * 1000) {
+          if (agent === 'chase' && !personMoved && Date.now() - start >= 4000) {
+            // Only real person input ends the idle interval; agent requests above do not.
+            const next = { x: x + width * 0.75, y: y + height * 0.65 };
+            await point(next);
+            stops.push({ at: Date.now() - start, pointer: next });
+            personMoved = true;
+          }
           // The tour moves to its next stop every 8 s.
           const stop = roam ? Math.min(tour.length - 1, Math.floor((Date.now() - start) / 8000)) : 0;
           if (roam && stops.length <= stop) {
@@ -118,6 +158,12 @@ export async function appScenes({ page, call, directory, catLines }) {
           await page.waitForTimeout(Math.max(0, start + count * 1000 / 12 - Date.now()));
         }
         let elapsedMs = Date.now() - start;
+        if (agentWork) {
+          const error = await agentWork;
+          if (error) throw error;
+          assert.equal(commands.length, 3, `${name}: all three agent commands completed`);
+          if (agent === 'chase') assert(personMoved, `${name}: person moved after four idle seconds`);
+        }
         if (nudge) {
           const handles = await call('ui.handles', {});
           const named = name => handles.find(h => (h.handle ?? h.name ?? h.id) === name);
@@ -148,7 +194,7 @@ export async function appScenes({ page, call, directory, catLines }) {
           });
         }
         const logs = catLines.slice(lineStart);
-        const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops,
+        const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops, commands,
           actualFps: count * 1000 / elapsedMs, console: logs };
         evidence.scenes.push(record);
         const reference = resolve(media, `${name}.gif`);
@@ -167,6 +213,17 @@ export async function appScenes({ page, call, directory, catLines }) {
         assert(logs.some(l => /overlay .*: loaded/.test(l)), `${name}: overlay never loaded`);
         assert(logs.some(l => /overlay .*: drawing [1-9]\d* sprite/.test(l)), `${name}: no sprites drawn`);
       } finally {
+        // Settle outstanding requests before restoring scene preferences, even on failure.
+        if (agentWork) await agentWork;
+        if (agent !== null && previousPrefs) {
+          try {
+            await call('ui.agent_cursor', { show: false });
+          } finally {
+            await call('ui.prefs', { cat_agent: previousPrefs.cat_agent });
+            assert.equal((await call('ui.prefs', {})).cat_agent, previousPrefs.cat_agent,
+              `${name}: restore agent preference`);
+          }
+        }
         if (coat !== null && previousPrefs) {
           await call('ui.prefs', { cat_coat: previousPrefs.cat_coat });
           const restored = await call('ui.prefs', {});
