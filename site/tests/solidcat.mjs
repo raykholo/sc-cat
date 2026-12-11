@@ -137,8 +137,19 @@ async function freshColors(colorScheme) {
     });
     const page = await context.newPage();
     await navigateUntilUp(page, `fresh ${mode}`);
-    const path = resolve(directory, `solidcat-fresh-${mode}.png`);
     await page.mouse.move(1590, 890);
+    // SolidCat opens the cat food bowl at start: keep that view as evidence, then go to the
+    // start page through its home button to sample the surfaces and the primary button.
+    await page.screenshot({ path: resolve(directory, `solidcat-fresh-${mode}-design.png`), animations: 'disabled' });
+    const startHandles = await page.evaluate(() => window.solidcraft.request('ui.handles', {}));
+    const startList = typeof startHandles === 'string' ? JSON.parse(startHandles) : startHandles;
+    const home = startList.find(h => /^(?:titlebar|appbar|tab):home$/.test(h.handle ?? h.name ?? ''));
+    if (home && !startList.some(h => /(?:start|welcome).*?(?:new|create)|(?:button:)?file\.new$/i.test(h.handle ?? h.name ?? ''))) {
+      await page.mouse.click(home.x, home.y);
+      await page.mouse.move(1590, 890);
+      await page.waitForTimeout(1500);
+    }
+    const path = resolve(directory, `solidcat-fresh-${mode}.png`);
     const png = await page.screenshot({ path, animations: 'disabled' });
     assert.deepEqual(metrics, [], 'no requests to metrics.solidcraft.io');
     assert.deepEqual(outside, [], 'no outside requests (including metrics.solidcraft.io)');
