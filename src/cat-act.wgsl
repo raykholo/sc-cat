@@ -127,7 +127,7 @@ fn draw_sample(d: Draw, uv: vec2<f32>) -> vec4<f32> {
     let r = vec2<f32>(c*l.x+s*l.y,-s*l.x+c*l.y);
     let q = (d.ac+vec2<f32>(d.fx*r.x,d.fy*r.y/d.stretch))/CELL_PT;
     if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) { return vec4<f32>(0.0); }
-    return sc_atlas_sample(cell(u32(d.cell)),q);
+    return coat_sample(cell(u32(d.cell)),q);
 }
 
 // ---- the edges (RFC 0015 amendment 5): a stored rect is found again among this frame's edges ----
