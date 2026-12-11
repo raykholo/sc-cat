@@ -22,7 +22,16 @@ def render(art,out):
  colours={art.FUR_TOP:1,art.FUR_BOT:1,art.FUR_FAR:1,art.LEG_TOP:1,art.LEG_BOT:1,art.STRIPE:2,art.WHITE:3,art.WHITE_FAR:3,art.EYE:6,art.PINK:8}
  try:
   for n,(name,i) in enumerate(art.frame_list()):
-   svg=art.Svg(); art.DRAW[name](svg,i); scale,pivot=art.SIZE[name]; root=ET.fromstring(svg.text(scale,pivot))
+   svg=art.Svg(); svg.coat_mask=True; art.DRAW[name](svg,i); scale,pivot=art.SIZE[name]; root=ET.fromstring(svg.text(scale,pivot))
+   # Render the underlying form without stripe ink. This supplies identical
+   # shading to stripe and fur texels even at antialiased stripe edges.
+   neutral=ET.fromstring(ET.tostring(root))
+   for el in neutral.iter():
+    for key in ('fill','stroke'):
+     if el.get(key)==art.STRIPE: el.set(key,'none')
+    if el.get('fill')=='#050000': el.set('fill','none')
+   np=scratch/f'{n}-neutral.svg'; np.write_bytes(ET.tostring(neutral))
+   neutral_raw=subprocess.check_output(['magick','-background','black',str(np),'-depth','8','rgb:-'])
    gradients={}
    for el in root.iter():
     if el.tag.endswith('linearGradient'):
@@ -32,7 +41,7 @@ def render(art,out):
     for key in ('fill','stroke'):
      value=el.get(key)
      if value and value!='none':
-      part=colours.get(value,gradients.get(value,0))
+      part=5 if value=="#050000" else colours.get(value,gradients.get(value,0))
       if part==3 and region==2: part=4
       el.set(key,f'#{part:02x}{region:02x}00')
     if 'opacity' in el.attrib: el.set('opacity','1')
@@ -52,7 +61,10 @@ def render(art,out):
      if not 1<=part<=8 or reg not in boxes: continue
      x0,y0,x1,y1=boxes[reg]; u=round((x1-x)/max(1,x1-x0)*255); v=round((y-y0)/max(1,y1-y0)*255)
      dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
-     atlas[dest:dest+4]=bytes([part,reg,u,v])
+     light=sum(a*b for a,b in zip(neutral_raw[p:p+3],(.2126,.7152,.0722)))
+     reference=249.0 if part in (3,4) else 172.3
+     shade=round(min(1,light/reference)*63)
+     atlas[dest:dest+4]=bytes([part,reg | (shade << 2),u,v])
    print('mask',n,name,flush=True)
   image.write(Path(out)/'cat-mask.png',w,h,atlas)
  finally:

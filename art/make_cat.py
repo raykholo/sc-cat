@@ -316,6 +316,13 @@ def head(svg, cx, cy, tilt=0.0, eyes="open", ear_l=0.0, ear_r=0.0, scale=1.0, mo
     marks = []
     for k, dx in enumerate((-3.0, 1.0, 5.0)):
         marks.append(f'<path d="M{cx+dx*scale:.2f},{cy-r*1.0:.2f} Q{cx+(dx+0.8)*scale:.2f},{cy-r*0.72:.2f} {cx+(dx+0.2)*scale:.2f},{cy-r*0.5:.2f}" stroke="{STRIPE}" stroke-width="{2.0*scale:.2f}" fill="none" stroke-linecap="round"/>')
+    # Mask-only blaze follows the head's scale, tilt, and clipping on every pose.
+    if getattr(svg, 'coat_mask', False):
+        d = (f'M{cx+5*scale},{cy+6*scale} '
+             f'Q{cx+8*scale},{cy-2*scale} {cx+8*scale},{cy-10*scale} '
+             f'Q{cx+10*scale},{cy-5*scale} {cx+13*scale},{cy+3*scale} '
+             f'Q{cx+10*scale},{cy+8*scale} {cx+5*scale},{cy+6*scale} Z')
+        marks.append(f'<path d="{d}" fill="#050000"/>')
     # white muzzle
     mx, my = cx + 7.5 * scale, cy + 4.5 * scale
     marks.append(f'<ellipse cx="{mx:.2f}" cy="{my:.2f}" rx="{6.8*scale:.2f}" ry="{5.0*scale:.2f}" fill="{WHITE}"/>')
