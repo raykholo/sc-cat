@@ -20,14 +20,17 @@ done
 rm -rf ${CAT_DIST:-dist}/pkg && mkdir -p ${CAT_DIST:-dist}/pkg
 python3 src/make-placeholder-atlas.py --wgsl > ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 # The animated cat is the visit machine plus its acts; the still cat needs only the shared helpers.  Comments
-# and indentation are stripped from the packaged copies: the host refuses a shader over 64 KiB.
-strip() { sed -E 's#[[:space:]]*//.*$##' | sed -E 's#^[[:space:]]+##' | sed -E '/^[[:space:]]*$/d' | sed -E 's/[[:space:]]*([{}(),;:=+*<>])[[:space:]]*/\1/g'; }
+# and whitespace are removed and plugin declarations shortened: the host refuses a shader over 64 KiB.
+strip() { python3 scripts/wgsl-minify.py; }
 cat ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl src/coat.wgsl src/cat-space.wgsl src/cat-act.wgsl src/cat-ride.wgsl src/cat-hole.wgsl \
     src/cat-climb.wgsl src/cat-idle.wgsl src/cat-tree.wgsl src/cat-yarn.wgsl src/pointer-cat.wgsl | strip > ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl
 cat ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl src/coat.wgsl src/cat-space.wgsl src/cat-still.wgsl | strip > ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 rm ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
+# Leave 4 KiB for future changes below the host's 64 KiB ceiling.
+python3 scripts/shader-size.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
+python3 tests/test_wgsl_minify.py
 python3 scripts/placement-sim.py
 python3 scripts/agent-placement-sim.py
 python3 tests/test_yarn.py
