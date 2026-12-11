@@ -1,0 +1,42 @@
+name: Check
+
+# Builds the package and runs SolidCat's own plugin checks on it (`solidcraft-cli plugin check`,
+# the code Install runs, which also compiles each shader against the host's real prelude), so a
+# package the app would refuse never ships. The CLI is built from the SolidCat line of the
+# SolidCraft fork (shaders@0.3, the view overlay, is not in a SolidCraft release yet). Also the
+# Oxford check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: The raykholo/solidcraft branch or commit whose plugin check to run
+        default: cat
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serial commas in our English text
+        run: python3 scripts/oxford-check.py
+      - name: Build the package
+        run: bash build.sh
+      - uses: actions/checkout@v4
+        with:
+          repository: raykholo/solidcraft
+          ref: ${{ inputs.host || 'cat' }}
+          path: host
+      - name: Build SolidCat's solidcraft-cli
+        working-directory: host
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p solidcraft-cli --locked
+      - name: SolidCat's plugin check on the built package
+        run: host/target/debug/solidcraft-cli plugin check dist/cat-chases-mouse.zip
