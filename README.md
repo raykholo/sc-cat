@@ -6,6 +6,7 @@ A ginger cat that lives along the bottom of the SolidCraft view while you work.
 
 ## What it does
 
+- **Around the window.** With energy above calm, the cat follows the pointer along the bottom and up panel sides or view edges to walk on panel tops and beneath the ribbon. When the pointer rests it sits on the nearest reachable surface, occasionally wanders with a pace set by its energy, and waits for quiet before napping.
 - **Visits now and then.** It walks in, finds a free spot along the bottom of the view (never on top
   of a panel or toolbar, sometimes right beside one), and sits down.
 - **Passes the time like a cat.** It grooms (licks a paw, wipes its face), loafs with its paws tucked
