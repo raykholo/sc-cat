@@ -163,8 +163,9 @@ async function freshColors(colorScheme) {
       assert(handle, `${mode}: missing ${name} handle; available: ${JSON.stringify(list)}`);
       return handle;
     };
-    const primary = locate('start page primary button', /(?:start|welcome).*?(?:new|create)|(?:button:)?(?:file\.new|New (?:File|Project|Document))$/i);
-    const panel = locate('left panel', /(?:sidebar|left_panel|panel:left)/i);
+    const primary = locate('start page primary button', /^home:new$|(?:start|welcome).*?(?:new|create)|(?:button:)?(?:file\.new|New (?:File|Project|Document))$/i);
+    // The start page's left column: an unselected navigation row (its most common colour is the column).
+    const panel = locate('left panel', /(?:sidebar|left_panel|panel:left)|^home:settings$/i);
     const title = locate('title bar', /(?:title_bar|titlebar|app_bar|appbar)/i);
     const samples = await paintedSamples(page, png, [
       { name: 'panel', x: panel.x, y: panel.y },
