@@ -4,7 +4,10 @@ A ginger cat that lives along the bottom of the SolidCraft view while you work.
 
 ![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
 
-## What it does
+## What the cat does
+
+The agent cat puts its paw at each agent stop and taps when the agent clicks.
+Choose chase to keep the purple arrow: the cat follows it only after your pointer is idle for 3 seconds.
 
 - **Around the window.** With energy above calm, the cat follows the pointer along the bottom and up panel sides or view edges to walk on panel tops and beneath the ribbon. When the pointer rests it sits on the nearest reachable surface, occasionally wanders with a pace set by its energy, and waits for quiet before napping.
 - **Visits now and then.** It walks in, finds a free spot along the bottom of the view (never on top

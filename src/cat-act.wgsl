@@ -149,3 +149,10 @@ fn edge_gizmo() -> vec4<f32> {
     }
     return EDGE_NONE;
 }
+
+// Agent poses reuse the atlas's reach, tap, flight, and still sit cells.
+const A_AGENT = 6.0;
+const A_HAND_BACK = 7.0;
+fn agent_draw(ac: Act) -> Draw {
+    return draw_new(ac.e.x,act_pos(ac),ac.e.yz,ac.a.w,cat_k());
+}
