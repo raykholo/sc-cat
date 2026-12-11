@@ -1,6 +1,4 @@
 # path<TAB>exact scanner match<TAB>reason; English false positives reviewed individually.
-.github/workflows/pages.yml	conflict, the build falls back to the live tag and keeps	Introductory condition followed by two predicates, not a list.
-.github/workflows/pages.yml	loads, with the cat tree and the	Introductory clause followed by a two-item pair, not a list.
 ATTRIBUTION.md	them, and no frame from any other animation or product	Two negative clauses; the embedded animation/product choice has two items.
 README.md	in, stretches front and back	Front and back is a two-item pair within an already punctuated list.
 README.md	moment, then either walks over and sits	Either/or alternatives with two predicates in the first alternative.
@@ -17,5 +15,17 @@ art/GAIT.md	down, hips and chest	Two body parts within a longer, already punctua
 art/make_cat.py	tabby, white chest and paws	White chest and paws describes one palette entry with two body parts.
 art/make_cat.py	legs, no visible knee or hock	Two joints after a descriptive phrase.
 art/make_cat.py	2, played back and forth	Back and forth is a two-item idiom inside parentheses.
-site/tests/solidcat.mjs	directory, 'Pass the app URL and an	Code argument separator followed by a request for two inputs.
 src/pointer-cat.wgsl	slow, the launch and flight	Two coordinated subjects inside a clause, not a three-item list.
+src/cat-act.wgsl	ago, high and low	one item: the high and low parts of one value
+src/cat-act.wgsl	body, mirrored by fx and fy	not a list: two clauses
+src/cat-climb.wgsl	while, then goes down the side and steps	not a list: a sequence of clauses
+src/cat-climb.wgsl	outline, so it draws over the frame and in	not a list
+src/cat-hole.wgsl	scale, no colour and no	one item: no colour and no meaning
+src/cat-hole.wgsl	peer, 2 crouch and push	numbered phases; "crouch and push" is one phase
+src/cat-idle.wgsl	then, while it sits and watches	not a list
+src/cat-ride.wgsl	pointer, hangs from it by its front paws and swings	not a list: a sequence of clauses
+art/atlas-layout.json	upright, lands and shakes	not a list: a sequence of clauses
+art/atlas-layout.json	104, the host sinks that line below the face and hides	not a list: a clause
+art/atlas-layout.json	shut, tail whips up and over	not a list: two clauses
+src/plugin.json	grid, animated or still	one item: animated or still
+src/pointer-cat.wgsl	over, the visit above is paused and its	not a list: two clauses
