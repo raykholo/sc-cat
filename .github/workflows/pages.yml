@@ -227,12 +227,15 @@ jobs:
           node-version: 22
       # The page loads, the title says SolidCat, the cat tree is the default navigator, and the cube can be
       # chosen, the SolidCat theme is in use, nothing leaves the page, and there are no console errors (EN and DE).
-      - name: SolidCat loads, with the cat tree and the SolidCat theme (EN and DE)
+      # Interactive overlay GIFs and menu checks run in EN only, in the startup bowl.
+      - name: SolidCat loads, with the cat tree, theme, and interactive cat (overlay EN only)
         if: steps.release.outputs.skip != 'true'
         working-directory: site-repo/site/tests
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           python3 -m http.server 8765 --directory "$GITHUB_WORKSPACE/dist/web" > /dev/null 2>&1 &
           server=$!
           npm run solidcat -- http://127.0.0.1:8765/ "$RUNNER_TEMP/solidcat-evidence"

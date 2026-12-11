@@ -5,6 +5,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { interactiveCat } from './solidcat-cat.mjs';
 
 const [url, directory] = process.argv.slice(2);
 assert(url && directory, 'Pass the app URL and an evidence directory');
@@ -319,6 +320,10 @@ async function session(locale) {
       const prefs = await call('ui.prefs', {});
       const names = Object.entries(prefs).filter(([key, value]) => /theme/i.test(key) && typeof value === 'string').map(([, value]) => value);
       assert(names.some(name => /^solidcat(-dark)?$/.test(name)), `theme preferences ${JSON.stringify(names)}`);
+    });
+    // Run the overlay evidence once, in English, while the startup bowl is still open.
+    if (!de) await step('interactive cat in the startup bowl (EN only)', async () => {
+      await interactiveCat({ page, call, click, directory });
     });
     await call('ui.click', { x: 800, y: 720 });
     await page.waitForTimeout(1500);
