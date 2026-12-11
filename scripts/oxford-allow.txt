@@ -29,3 +29,4 @@ art/atlas-layout.json	104, the host sinks that line below the face and hides	not
 art/atlas-layout.json	shut, tail whips up and over	not a list: two clauses
 src/plugin.json	grid, animated or still	one item: animated or still
 src/pointer-cat.wgsl	over, the visit above is paused and its	not a list: two clauses
+src/plugin.json	still, with day and night	One item: animated or still; day and night is a pair.
