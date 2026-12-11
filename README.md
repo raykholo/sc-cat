@@ -1,17 +1,16 @@
 # sc-cat: the SolidCat cat plugin
 
-A ginger cat that lives along the bottom of the SolidCraft view while you work.
+A ginger cat that roams around the SolidCraft window while you work.
 
 ![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
 
-## What it does
+## What the cat does
 
-- **Around the window.** With energy above calm, the cat follows the pointer along the bottom and up panel sides or view edges to walk on panel tops and beneath the ribbon. When the pointer rests it sits on the nearest reachable surface, occasionally wanders with a pace set by its energy, and waits for quiet before napping.
-- **Visits now and then.** It walks in, finds a free spot along the bottom of the view (never on top
-  of a panel or toolbar, sometimes right beside one), and sits down.
+- **Around the window.** With energy above calm, the cat follows the pointer along the bottom and up panel sides or view edges to walk on ledges and beneath the ribbon, with its paws on the top edge. It hops over bars and the view gizmo. When the pointer rests it sits on the nearest reachable surface, occasionally wanders with a pace set by its energy, and waits for quiet before napping.
 - **Passes the time like a cat.** It grooms (licks a paw, wipes its face), loafs with its paws tucked
   in, stretches front and back, and gives the occasional slow blink. After a long while it curls up
-  to sleep with its tail over its nose, then gets up, stretches, and wanders off.
+  to sleep with its tail tucked under its chin, then gets up, stretches, and wanders off.
+- **Reminds you to save.** On a reminder from the host, it walks beneath Save. It sits awake and looks up at the button.
 - **Notices the pointer.** Its ears turn toward the pointer and its tail flicks when it's close.
 - **Plays, once a visit.** When the pointer rests low in an empty part of the view, the cat watches it
   for a moment, then either walks over and sits beside it, or crouches, wiggles, and pounces.
@@ -65,6 +64,10 @@ in `src/cat-*.wgsl`) runs the cat's behavior and picks each frame.
 
 The SolidCat app bundles this same package, built by `build.sh` from this source, as a built-in plugin: one
 cat, the same one whether you install it in SolidCraft or open SolidCat.
+
+## Host contract
+
+We describe the shader inputs and optional host behaviours in [the host contract](docs/host-contract.md).
 
 ## License
 
