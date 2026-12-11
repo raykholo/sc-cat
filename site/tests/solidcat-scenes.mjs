@@ -48,7 +48,7 @@ export async function appScenes({ page, call, directory, catLines }) {
       const { viewport } = await call('ui.inspect', {});
       assert(Array.isArray(viewport) && viewport.length === 4, 'ui.inspect viewport [x,y,w,h]');
       const [x, y, width, height] = viewport;
-      // Full-width bottom strip retains entry, approach and hunt with margin.
+      // Full-width bottom strip retains entry, approach, and hunt with margin.
       const clipHeight = Math.min(height, width * 320 / 800);
       const clip = { x, y: y + height - clipHeight, width, height: clipHeight };
       const pointer = distance === null ? { x: x + width / 2, y: y + 20 }
