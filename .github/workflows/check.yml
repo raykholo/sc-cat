@@ -1,0 +1,30 @@
+name: Check
+
+# Builds the package and runs SolidCraft's own plugin checks on it (`solidcraft-cli plugin check`,
+# the same code Install runs), so a package the app would refuse never ships. Also the Oxford check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serial commas in our English text
+        run: python3 scripts/oxford-check.py
+      - name: Build the package
+        run: bash build.sh
+      - name: SolidCraft's plugin check on the built package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R tangency-labs/solidcraft --pattern 'solidcraft-cli-*-linux-x86_64.tar.gz' -D cli
+          tar -xzf cli/*.tar.gz -C cli
+          cli=$(find cli -type f -name solidcraft-cli | head -1)
+          "$cli" plugin check dist/cat-chases-mouse.zip
