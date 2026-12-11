@@ -31,6 +31,65 @@ export async function appScenes({ page, call, directory, catLines }) {
     timing: 'pointer-cat.wgsl: quiet >1 s, watch >1.2 s, pounce 1.98 s; play only before visit 14 s; sit 6–10 s; stalk random <0.1 before visit 30 s; walk 42 pt/s at default size (art/GAIT.md).',
   };
   try {
+    // Preferences documentation uses full-page PNGs so the live preview and
+    // validation message remain visible alongside the controls.
+    await page.reload();
+    await page.waitForFunction(() => typeof window.solidcraft?.request === 'function');
+    await call('ui.home', { open: false });
+    const savedPrefs = await call('ui.prefs', {});
+    const handleName = h => h.handle ?? h.name ?? h.id ?? '';
+    const matches = (h, pattern) => pattern.test(handleName(h)) || pattern.test(h.text ?? '');
+    const clickHandle = async pattern => {
+      const handles = await call('ui.handles', {});
+      const target = handles.find(h => matches(h, pattern));
+      assert(target, `prefs-cat: missing ${pattern}; handles: ${JSON.stringify(handles)}`);
+      const at = await call('ui.at', { handle: handleName(target) });
+      assert(Array.isArray(at) && at.length === 2 && at.every(Number.isFinite),
+        `prefs-cat: position for ${handleName(target)}`);
+      await call('ui.move', { x: at[0], y: at[1] });
+      await call('ui.click', { x: at[0], y: at[1] });
+      await page.waitForTimeout(700);
+    };
+    const preferences = /(?:^|:)(?:[^:]*\.)?preferences(?:\.\.\.|…)?$/i;
+    try {
+      for (const menu of ['edit', 'file', 'help']) {
+        if ((await call('ui.handles', {})).some(h => matches(h, preferences))) break;
+        await call('ui.key', { key: 'Escape' });
+        const pattern = new RegExp(`(?:^|:)${menu}$`, 'i');
+        if ((await call('ui.handles', {})).some(h => matches(h, pattern))) await clickHandle(pattern);
+      }
+      await clickHandle(preferences);
+      await clickHandle(/(?:^|:)cat$/i);
+      const captures = [];
+      for (const coat of ['default', 'tabby', 'tuxedo', 'calico', 'bad-file']) {
+        // From file… invokes a native picker. Set the same stored preferences
+        // instead, deliberately supplying malformed JSON for the error case.
+        const badFile = coat === 'bad-file';
+        await call('ui.prefs', {
+          cat_coat: badFile ? 'file' : coat,
+          cat_coat_json: badFile ? '{"broken":' : '',
+        });
+        const prefs = await call('ui.prefs', {});
+        assert.equal(prefs.cat_coat, badFile ? 'file' : coat, `prefs-cat: ${coat} selection`);
+        if (badFile) assert.equal(prefs.cat_coat_json, '{"broken":', 'prefs-cat: malformed coat stored');
+        // Allow the preferences preview to redraw after each preference change.
+        await page.waitForTimeout(1000);
+        const handles = await call('ui.handles', {});
+        const inspected = await call('ui.inspect', {});
+        if (badFile) {
+          assert(/invalid|expected|EOF|parse|error|fallback|falling back/i.test(JSON.stringify({ handles, inspected })),
+            'prefs-cat: bad file must expose a validation reason');
+        }
+        const filename = `solidcat-app-prefs-cat-${coat}.png`;
+        await page.screenshot({ path: resolve(directory, filename) });
+        captures.push({ coat, filename, handles, inspected });
+      }
+      evidence.scenes.push({ name: 'prefs-cat', captures,
+        limitation: 'Native file picker bypassed with cat_coat=file and broken cat_coat_json. Review PNGs for live preview coats, one-line error, and default fallback.' });
+    } finally {
+      await call('ui.prefs', { cat_coat: savedPrefs.cat_coat, cat_coat_json: savedPrefs.cat_coat_json });
+      await call('ui.key', { key: 'Escape' });
+    }
     for (const [name, seconds, distance] of [
       ['agent-cat', 12, 'agent'], ['agent-chase', 12, 'agent'],
       ['yarn', 12, 'yarn'],
