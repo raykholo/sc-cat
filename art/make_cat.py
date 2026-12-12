@@ -1655,7 +1655,81 @@ def main(out, only=None):
     print(len(pngs), "frames,", rows, "rows,", cw * cols, "x", ch * rows, "px")
 
 
+def bigcats(out):
+    """Bake two breed banks; the original bank is copied byte for byte."""
+    from pathlib import Path
+    import re
+    from PIL import Image
+    global FUR_TOP, FUR_BOT, FUR_FAR, WHITE, WHITE_FAR, STRIPE, LEG_LINE, LEG_LW, LEG_TOP, LEG_BOT
+    root = Path(__file__).resolve().parents[1]
+    base = Image.open(root/'src/cat-atlas.png').convert('RGBA').crop((0,0,2040,4290))
+    atlas = Image.new('RGBA', (2040,12870)); atlas.paste(base,(0,0))
+    old_head, old_body, old_leg, old_paw, old_tail = head, body, leg, paw, tail
+    for breed, offset in [('lion',4290),('tiger',8580)]:
+        FUR_TOP, FUR_BOT, FUR_FAR = ('#d6a14e','#bc8238','#a87536') if breed=='lion' else ('#ef922e','#d87922','#b66625')
+        LEG_TOP, LEG_BOT = FUR_TOP, FUR_BOT
+        WHITE, WHITE_FAR = FUR_TOP, FUR_FAR
+        STRIPE = FUR_TOP if breed=='lion' else '#231b17'
+        LEG_LINE, LEG_LW = '#35251c', 1.25
+        def bighead(svg,cx,cy,tilt=0,eyes='open',ear_l=0,ear_r=0,scale=1,mouth=False,tongue=False):
+            r=scale; pieces=[]
+            def ellipse(x,y,rx,ry,fill,stroke='#35251c'):
+                pieces.append(f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{stroke}" stroke-width="1.25"/>')
+            if breed=='lion':
+                points=[(cx+23*r*(1+.045*math.cos(k*math.pi/2))*math.cos(k*math.pi/12),cy+5*r+27*r*math.sin(k*math.pi/12)) for k in range(24)]
+                pieces.append(f'<path d="{path_from(points)}" fill="#714522" stroke="#35251c" stroke-width="1.5"/>')
+            for dx in (-11,11):
+                ellipse(cx+dx*r,cy-12*r,5*r,5.5*r,'#35251c')
+                ellipse(cx+dx*r,cy-12*r,2.5*r,3*r,FUR_TOP)
+            if breed=='tiger':
+                pieces.append(f'<path d="M{cx-15*r},{cy-3*r} l{-6*r},{7*r} l{4*r},{r} l{-2*r},{5*r} l{8*r},{-r} L{cx+15*r},{cy+10*r} l{5*r},{-5*r} l{-4*r},{-8*r} Z" fill="#fff0d3" stroke="#35251c" stroke-width="1.25"/>')
+            ellipse(cx,cy,16*r,13*r,FUR_TOP)
+            if breed=='tiger':
+                for dx in (-9,-2,7):
+                    pieces.append(f'<path d="M{cx+dx*r},{cy-12*r} q{5*r},{3*r} {2*r},{9*r} l{-3*r},{-4*r} Z" fill="#231b17"/>')
+                ellipse(cx+6*r,cy-5*r,4.5*r,2*r,'#fff0d3','none')
+            ellipse(cx+7*r,cy+5*r,9*r,6*r,'#e7c58a' if breed=='lion' else '#fff0d3')
+            if eyes=='open':
+                ellipse(cx+6*r,cy-1*r,3.2*r,2.5*r,'#e8ad29')
+                ellipse(cx+6.5*r,cy-1*r,1.3*r,2*r,'#211b15','none')
+            else:
+                pieces.append(f'<path d="M{cx+3*r},{cy} h{6*r}" stroke="#35251c" stroke-width="1.5"/>')
+            ellipse(cx+15*r,cy+3*r,2.5*r,1.8*r,'#35251c')
+            pieces.append(f'<path d="M{cx+14*r},{cy+5*r} q{-r},{5*r} {-6*r},{3*r}" fill="none" stroke="#35251c"/>')
+            svg.group(pieces,f'transform="rotate({tilt} {cx} {cy})"')
+        def bigbody(svg,pts,widths,chest=True,stripes=True):
+            old_body(svg,pts,[v*1.18 for v in widths],False,False)
+            if breed=='tiger':
+                d=tube(pts,[v*1.18 for v in widths],10); clip=svg.clip(d); marks=[]
+                for k in range(6):
+                    q=catmull(pts,10)[int((.10+k*.15)*(len(catmull(pts,10))-1))]; x,y=q; w=max(widths)*1.3
+                    marks.append(f'<path d="M{x-3},{y-w} Q{x+9},{y-w*.3} {x+1},{y+w*.65} Q{x+2},{y} {x-7},{y-w} Z" fill="#231b17"/>')
+                x,y=pts[len(pts)//2]
+                marks.insert(0,f'<ellipse cx="{x}" cy="{y+max(widths)}" rx="25" ry="8" fill="#f5dbad"/>')
+                svg.group(marks,f'clip-path="url(#{clip})"'); svg.path(d,'none')
+        def bigleg(svg,hip,foot,l1,l2,bend,w,far,**kw):
+            old_leg(svg,hip,foot,l1,l2,bend,w*1.22,far,**kw)
+        def bigpaw(svg,foot,r,*args,**kw): old_paw(svg,foot,r*1.18,*args,**kw)
+        def bigtail(svg,base,ctrl,w=6,stripes=True):
+            old_tail(svg,base,ctrl,w*.8,breed=='tiger')
+            if breed=='lion':
+                x,y=ctrl[-1]; svg.path(path_from(ellipse_pts(x,y,4,5,0,12)),'#49301f')
+        globals().update(head=bighead,body=bigbody,leg=bigleg,paw=bigpaw,tail=bigtail)
+        fd=Path(out)/breed; fd.mkdir(parents=True,exist_ok=True)
+        for n,(name,i) in enumerate(frame_list()):
+            s=Svg(); DRAW[name](s,i); scale,pivot=SIZE[name]
+            text=re.sub(r' opacity="[^"]*"','',s.text(scale,pivot))
+            sp=fd/f'{n}.svg'; pp=fd/f'{n}.png'; sp.write_text(text)
+            subprocess.run(['magick','-background','none',str(sp),str(pp)],check=True)
+            atlas.paste(Image.open(pp).convert('RGBA'),(n%8*255,offset+n//8*165))
+    atlas.save(root/'src/cat-atlas.png')
+    mask=Image.open(root/'src/cat-mask.png').convert('RGBA').crop((0,0,2040,4290))
+    padded=Image.new('RGBA',atlas.size); padded.paste(mask,(0,0)); padded.save(root/'src/cat-mask.png')
+
+
 if __name__ == "__main__":
+    if "--bigcats" in sys.argv:
+        bigcats(sys.argv[1]); sys.exit(0)
     if len(sys.argv) > 4 and sys.argv[2] == "--append":
         append(sys.argv[1], sys.argv[3], int(sys.argv[4]))
         from coat_mask import render

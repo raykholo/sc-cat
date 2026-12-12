@@ -45,3 +45,17 @@ for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)
+
+# Owner review: rows are breed/chonk; columns are sit, walk, loaf, pounce.
+from PIL import Image, ImageDraw
+sheet = Image.new('RGB', (cw*2*4, (ch*2+28)*6), '#eef1f4')
+draw = ImageDraw.Draw(sheet)
+for row, (breed, amount) in enumerate((b,c) for b in ('lion','tiger') for c in (0,.3,1)):
+    coat = p.check.load(ROOT/f'coats/{breed}.json')
+    top = row*(ch*2+28)
+    for col, pose in enumerate(('sit','walk','loaf','pounce')):
+        pixels = p.frame(coat, animations[pose]['first'], w, atlas, mask, layout, amount)
+        frame = Image.frombytes('RGBA',(cw,ch),bytes(pixels)).resize((cw*2,ch*2),Image.Resampling.NEAREST)
+        sheet.paste(frame,(col*cw*2,top+28),frame)
+        draw.text((col*cw*2+8,top+6),f'{breed} chonk {amount}: {pose}',fill='#35251c')
+sheet.save(review/'bigcats-frames.png')

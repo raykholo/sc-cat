@@ -12,7 +12,7 @@
   "columns": 8,
   "size_px": [
     2040,
-    4290
+    12870
   ],
   "ground_y_pt": 104,
   "facing": "right",
@@ -388,5 +388,13 @@
       "frames": 1,
       "fps": 1
     }
-  ]
+  ],
+  "breed_banks": {
+    "lion": {
+      "y_px": 4290
+    },
+    "tiger": {
+      "y_px": 8580
+    }
+  }
 }

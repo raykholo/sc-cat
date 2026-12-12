@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'aaf2077af8fc8ca09ee6bfa68a1109a6f2668b7b8ad5081f00b318bece4d5bd8'
+COAT_WGSL_SHA256 = '6b0fb6c4d946a37ec276e1c5d141dc121db530a591891b356426c8c8721d2a7b'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -99,6 +99,18 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   return data[p:p+4]
  tail_pixels=[(x,y) for y in range(ch) for x in range(cw) if (m:=at(mask,x,y))[0] and m[1]&3==3]
  tail_box=(min(x for x,y in tail_pixels),min(y for x,y in tail_pixels),max(x for x,y in tail_pixels),max(y for x,y in tail_pixels)) if tail_pixels else (0,0,-9,-9)
+ if file.get('breed') in ('lion','tiger') and size>0:
+  bank=4290*(1 if file['breed']=='lion' else 2)
+  result=bytearray(cw*ch*4)
+  for y in range(ch):
+   for x in range(cw):
+    sx,sy=chonk_source(x,y,cw,ch,None,amount,size,body_bounds[n])
+    sx,sy=math.floor(sx)+.5,math.floor(sy)+.5
+    ix,iy=math.floor(sx),math.floor(sy)
+    if 0<=ix<cw and 0<=iy<ch:
+     q=((oy+bank+iy)*w+ox+ix)*4
+     result[(y*cw+x)*4:(y*cw+x+1)*4]=atlas[q:q+4]
+  return result
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):

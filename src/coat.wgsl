@@ -122,6 +122,12 @@ fn breed_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
     return source;
 }
 fn coat_sample(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec4<f32> {
+    let settings = sc_palette(15u);
+    if settings.z > 0. && (settings.y == 3. || settings.y == 4.) {
+        let uv = chonk_uv(cell_rect,fuv);
+        let offset = vec4<f32>(0.,4290.*(settings.y-2.),0.,0.);
+        return sc_atlas_sample(cell_rect+offset, (floor(uv*CELL)+.5)/CELL);
+    }
     let source = chonk_uv(cell_rect,breed_uv(cell_rect,fuv));
     let b = sc_palette(15u);
     var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
