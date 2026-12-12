@@ -182,8 +182,7 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           curl -sSL "https://github.com/trunk-rs/trunk/releases/download/${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      # The release wasm build peaks late (link and wasm-opt); twice the hosted runner was lost there
-      # ("lost communication with the server"), the sign of a starved machine. More swap gives it room.
+      # The release wasm build peaks late (link and wasm-opt) at about 15 GB; the capped build below swaps here.
       - name: Give the runner 16 GB of swap
         if: steps.release.outputs.skip != 'true'
         run: |
@@ -207,7 +206,12 @@ jobs:
           # Upstream's default features minus usage-stats: SolidCat never reports to SolidCraft's analytics.
           features=$(python3 -c 'import tomllib; d=tomllib.load(open("Cargo.toml","rb"))["features"]["default"]; print(",".join(["solidcat"]+[f for f in d if f!="usage-stats"]))')
           echo "features: $features"
-          /usr/bin/time -v trunk --config Trunk.solidcat.toml build --release --no-default-features --features "$features" --dist ../../dist/web --public-url ./
+          # The build peaks at about 15 GB on a 15 GB runner. Uncapped, the runner's own agent was swapped out and
+          # GitHub lost it (three times). In a capped scope the build swaps instead and the agent keeps its memory.
+          sudo env PATH="$PATH" HOME="$HOME" CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS" BINARYEN_CORES="$BINARYEN_CORES" \
+            systemd-run --scope --quiet -p MemoryHigh=11G -p MemoryMax=13G -- \
+            setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- \
+            nice -n 5 /usr/bin/time -v trunk --config Trunk.solidcat.toml build --release --no-default-features --features "$features" --dist ../../dist/web --public-url ./
           if grep -rl 'metrics.solidcraft' ../../dist/web; then echo "::error::the build still contains SolidCraft's usage statistics endpoint"; exit 1; fi
       - name: Record the SolidCraft release
         if: steps.release.outputs.skip != 'true'
