@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'aaf2077af8fc8ca09ee6bfa68a1109a6f2668b7b8ad5081f00b318bece4d5bd8'
+COAT_WGSL_SHA256 = '91dff3b4e5f0aa272f632dc5a72dea7e40262451685ed18ed60f5ca16d8c1088'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -53,6 +53,9 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  sag=max(strength,0)*min(19,max(0,156-4-y1))
  bottom=y1+sag*arc
  sy=y0+(y-y0)*(y1-y0)/max(1,bottom-y0) if y<bottom else y1+(y-bottom)*(156-y1)/max(1,156-bottom)
+ if amount>.3:
+  m=mask_at(sx,y)
+  if m[0] and m[1]&3==2: return sx,y
  return sx,sy
 
 def breed_source(x,y,cw,ch,mask_at,breed,tail_box=None):
@@ -115,6 +118,15 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
     filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
     result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
    tail=at(mask,sx,sy)
+   if amount>.3 and tail[0] and tail[1]&3 in (1,2):
+    edge=False
+    for j in (-1,0,1):
+     for i in (-1,0,1):
+      bx,by=breed_source(x+i,y+j,cw,ch,lambda a,b:at(mask,a,b),file.get('breed','house'),tail_box)
+      ex,ey=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
+      m=at(mask,ex,ey)
+      if (not m[0] or m[1]&3 != tail[1]&3) and (tail[1]&3==2 or m[0]): edge=True
+    if edge: result[p:p+3]=bytes((74,38,20))
    if tail[0] and tail[1]&3==3 and not (amount==0 and size==0) and (file.get('breed')=='persian' or file.get('breed')=='lion' and tail[2]>210):
     result[p:p+3]=bytes(round(v*(.45 if math.hypot(sx-x,sy-y)>2 else .9)*255) for v in rgb(file['tail_tip'] if file.get('breed')=='lion' else file['fur']))
  if file.get('breed') in ('lion','persian') and not (amount==0 and size==0):

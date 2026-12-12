@@ -2,7 +2,7 @@
 // 1 previous pointer/filtered velocity; 2 grabbed, visibility, wind, bat cooldown;
 // 3 previous clock/buttons. Sprite 3 borrows the second paw-print slot while visible.
 fn yarn_visible() -> bool { return textureLoad(sc_state,vec2<i32>(2,17),0).y > .01; }
-fn yarn_state(col: u32) -> vec4<f32> {
+fn yarn_state(col: u32) -> vec4f {
     let v = view_pt(); let frad = 10.;
     var b = textureLoad(sc_state_prev,vec2<i32>(0,17),0);
     var p = textureLoad(sc_state_prev,vec2<i32>(1,17),0);
@@ -13,28 +13,28 @@ fn yarn_state(col: u32) -> vec4<f32> {
     let dt = clamp((clock-old.x+8.)%8.,0.,.1);
     let held = (sc.buttons & 1u) != 0u;
     let yarn_out = behaviour(256u);
-    if (sc.frame < .5) { b = vec4<f32>(v.x*.5,frad,0.,0.); p = vec4<f32>(pt,0.,0.); a = vec4<f32>(0.); }
-    if (yarn_out && a.y <= 0.) { b = vec4<f32>(v.x*.5,frad,0.,0.); a = vec4<f32>(0.,1.,0.,0.); }
+    if (sc.frame < .5) { b = vec4f(v.x*.5,frad,0.,0.); p = vec4f(pt,0.,0.); a = vec4f(0.); }
+    if (yarn_out && a.y <= 0.) { b = vec4f(v.x*.5,frad,0.,0.); a = vec4f(0.,1.,0.,0.); }
     a.y = select(max(0.,a.y-dt*2.),1.,yarn_out);
     a.w = max(0.,a.w-dt);
     if (dt > .0005) {
         // Same exponential pointer velocity filter as ride_step, before release.
-        let pv = mix(p.zw,clamp((pt-p.xy)/dt,vec2<f32>(-1800.),vec2<f32>(1800.)),1.-exp(-dt/R_V_TAU)); p = vec4<f32>(p.xy, pv);
+        let pv = mix(p.zw,clamp((pt-p.xy)/dt,vec2f(-1800.),vec2f(1800.)),1.-exp(-dt/R_V_TAU)); p = vec4f(p.xy, pv);
     }
-    p = vec4<f32>(pt, p.zw);
+    p = vec4f(pt, p.zw);
     if (yarn_out && held && old.y < .5 && distance(pt,b.xy) <= frad+5.) { a.x = 1.; }
     if (!held || !yarn_out) {
-        if (a.x > .5) { b = vec4<f32>(b.xy, p.zw); }
+        if (a.x > .5) { b = vec4f(b.xy, p.zw); }
         a.x = 0.;
     }
-    if (sc.reduced_motion > .5) { b = vec4<f32>(b.x,floor_y()-frad,0.,0.); a.x = 0.; }
-    else if (a.x > .5) { b = vec4<f32>(clamp(pt,vec2<f32>(frad),vec2<f32>(max(frad,v.x-frad),max(frad,floor_y()-frad))),0.,0.); }
+    if (sc.reduced_motion > .5) { b = vec4f(b.x,floor_y()-frad,0.,0.); a.x = 0.; }
+    else if (a.x > .5) { b = vec4f(clamp(pt,vec2f(frad),vec2f(max(frad,v.x-frad),max(frad,floor_y()-frad))),0.,0.); }
     else if (a.y > 0.) {
         let steps = max(1u,u32(ceil(dt/0.004)));
         let h = dt/f32(steps);
         for (var i = 0u; i < steps; i++) {
             let before = b.xy;
-            b.w += 900.0*h; b = vec4<f32>(b.xy + b.zw*h, b.zw);
+            b.w += 900.0*h; b = vec4f(b.xy + b.zw*h, b.zw);
             if (b.x < frad || b.x > v.x-frad) { b.x = clamp(b.x,frad,max(frad,v.x-frad)); b.z = -b.z*.58; }
             b.y = max(frad,b.y);
             var ground = floor_y()-frad;
@@ -63,21 +63,21 @@ fn yarn_state(col: u32) -> vec4<f32> {
     if (col == 0u) { return b; }
     if (col == 1u) { return p; }
     if (col == 2u) { return a; }
-    if (col == 3u) { return vec4<f32>(clock,f32(held),0.,0.); }
-    return vec4<f32>(0.);
+    if (col == 3u) { return vec4f(clock,f32(held),0.,0.); }
+    return vec4f(0.);
 }
 fn yarn_place() -> ScSprite {
     let b = textureLoad(sc_state,vec2<i32>(0,17),0);
-    return ScSprite(vec4<f32>(b.xy-vec2<f32>(55.,20.),110.,40.),1u,1u);
+    return ScSprite(vec4f(b.xy-vec2f(55.,20.),110.,40.),1u,1u);
 }
-fn yarn_overlay(px: ScSpritePixel) -> vec4<f32> {
+fn yarn_overlay(px: ScSpritePixel) -> vec4f {
     let a = textureLoad(sc_state,vec2<i32>(2,17),0);
     let b = textureLoad(sc_state,vec2<i32>(0,17),0);
-    let q = (px.uv-vec2<f32>(.5))*vec2<f32>(110.,40.);
+    let q = (px.uv-vec2f(.5))*vec2f(110.,40.);
     let wind = min(2.,floor(a.z*3.));
     let roll = floor(b.x/8.)%4.;
-    let fuv = (q+vec2<f32>(85.,55.))/vec2<f32>(170.,110.);
+    let fuv = (q+vec2f(85.,55.))/vec2f(170.,110.);
     var c = sc_atlas_sample(cell(u32(YARN.x+wind*4.+roll)),fuv);
-    if (q.x < -10. && q.x > -10.-40.*a.z && abs(q.y-8.-sin(q.x*.25)*2.) < .8) { c = vec4<f32>(.69,.38,.74,1.); }
+    if (q.x < -10. && q.x > -10.-40.*a.z && abs(q.y-8.-sin(q.x*.25)*2.) < .8) { c = vec4f(.69,.38,.74,1.); }
     return c*a.y;
 }

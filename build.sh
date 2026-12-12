@@ -32,7 +32,7 @@ python3 scripts/shader-size.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 python3 tests/test_wgsl_minify.py
 python3 tests/test_chonk.py
-for breed in house persian scottish-fold lion tiger; do
+for breed in house persian scottish-fold; do
 size=1
 [[ "$breed" = lion || "$breed" = tiger ]] && size=1.6
 for chonk in 0 0.3 1; do

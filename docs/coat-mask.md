@@ -71,3 +71,10 @@ warp displacement. Tiger stripe phase uses the shader's literal pi approximation
 Ruff and mane bounds, tail dilation, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.
+
+Above identity chonk, leg samples retain their original heights in front of the
+expanded belly. The sampling wrapper restores a one-pixel interior dark outline band
+at body/leg joins and leg edges after both breed and chonk warps, using the
+atlas body ink (#4a2614). Default and lean bypass this band. The CPU mirror
+uses the same composed neighbor samples and ink; it does not recolor the band.
+WGSL standard float vector aliases keep the added sampling within shader limits.

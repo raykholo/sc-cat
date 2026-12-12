@@ -13,25 +13,25 @@ const LEAP_LEN = 1.14;        // the arc, then the landing cells
 const CLIMB_BAND = 2.;
 
 // The arc of a leap from body centre p0 to p1 (world points), `lift` points of height, then the landing.
-fn leap_draw(t: f32, p0: vec2<f32>, p1: vec2<f32>, face: f32, lift: f32) -> Draw {
+fn leap_draw(t: f32, p0: vec2f, p1: vec2f, face: f32, lift: f32) -> Draw {
     let k = cat_k();
     if (t < LEAP_AIR) {
         let u = t/LEAP_AIR;
-        let c = mix(p0,p1,u)-vec2<f32>(0.,lift*sin(PI*u));
-        return draw_new(POUNCE.x+select(7.,6.,u < .45),c,vec2<f32>(85.,55.),face,k);
+        let c = mix(p0,p1,u)-vec2f(0.,lift*sin(PI*u));
+        return draw_new(POUNCE.x+select(7.,6.,u < .45),c,vec2f(85.,55.),face,k);
     }
     let tt = t-LEAP_AIR;
     var f = 8.;
     if (tt >= .08) { f = 9.; }
     if (tt >= .20) { f = 10.; }
     if (tt >= .40) { f = 11.; }
-    return draw_new(POUNCE.x+f,vec2<f32>(p1.x+face*39.*k,p1.y+49.*k),vec2<f32>(124.,GROUND),face,k);
+    return draw_new(POUNCE.x+f,vec2f(p1.x+face*39.*k,p1.y+49.*k),vec2f(124.,GROUND),face,k);
 }
 // A cat on the bottom strip at x: the best edge to climb and the side of it, or an act with a.x = 0.
 fn climb_start(x: f32) -> Act {
     var ac = act_zero();
     let k = cat_k(); let rs = ride_scale(); let gy = floor_y(); let half = cat_size().x*.5;
-    var best = -1.0e9; var br = vec4<f32>(0.); var bs = 0.; var bf = 0.;
+    var best = -1.0e9; var br = vec4f(0.); var bs = 0.; var bf = 0.;
     for (var i = 0u; i < min(sc.edge_count,16u); i++) {
         let e = sc_edge(i); let r = e.rect;
         if (e.kind > 3u || r.z < 100.*k || r.y > gy-40.*k || r.y+r.w < cat_y()) { continue; }
@@ -49,10 +49,10 @@ fn climb_start(x: f32) -> Act {
     }
     if (best < -1.0e8) { return ac; }
     if (gy-br.y < CLIMB_LOW*k) { return floor_cross(x,select(br.x-half-8.,br.x+br.z+half+8.,bs < 0.)); }
-    ac.a = vec4<f32>(A_CLIMB,0.,0.,select(-1.,1.,bf >= x));
+    ac.a = vec4f(A_CLIMB,0.,0.,select(-1.,1.,bf >= x));
     ac = act_at(ac,x,gy);
     ac.e = br;
-    ac.g = vec4<f32>(bs,0.,0.,0.);
+    ac.g = vec4f(bs,0.,0.,0.);
     return ac;
 }
 // A floor crossing rises outside the occupied box before crossing its top.
@@ -65,39 +65,39 @@ fn floor_cross(x: f32, next: f32) -> Act {
     let start = select(r.x+r.z+half,r.x-half,face > 0.);
     let end = select(r.x-half,r.x+r.z+half,face > 0.);
     if (!free_at(start) || !free_at(end)) { return ac; }
-    ac.a = vec4<f32>(A_CLIMB,14.,0.,face);
-    ac.e = r; ac.g = vec4<f32>(0.,0.,1.,0.);
+    ac.a = vec4f(A_CLIMB,14.,0.,face);
+    ac.e = r; ac.g = vec4f(0.,0.,1.,0.);
     ac = act_at(ac,x,floor_y());
     return climb_h(ac,start,floor_y()-49.*cat_k(),start,r.y-49.*cat_k());
 }
 // Roaming uses the climb's existing route and art. g.z marks a route;
 // g.w marks the view wall, whose top is the ribbon's lower outline.
-fn roam_start(x: f32, aim: vec2<f32>) -> Act {
+fn roam_start(x: f32, aim: vec2f) -> Act {
     let crossing = floor_cross(x,aim.x);
     if (crossing.a.x != 0.) { return crossing; }
     let v = view_pt(); let k = cat_k(); let gy = floor_y();
     var roof = GROUND*k+8.;
-    var best = distance(vec2<f32>(aim.x,gy),aim);
+    var best = distance(vec2f(aim.x,gy),aim);
     var r = EDGE_NONE;
     for (var i = 0u; i < min(sc.edge_count,16u); i++) {
         let e = sc_edge(i); let b = e.rect;
         if (e.kind == 1u && b.y < v.y*.25) { roof = max(roof,b.y+b.w); }
         if (e.kind > 3u || b.z < cat_size().x || b.y < GROUND*k || b.y >= gy || b.y+b.w < cat_y()) { continue; }
-        let goal_x = vec2<f32>(clamp(aim.x,b.x+cat_size().x*.5,b.x+b.z-cat_size().x*.5),b.y);
+        let goal_x = vec2f(clamp(aim.x,b.x+cat_size().x*.5,b.x+b.z-cat_size().x*.5),b.y);
         let d = distance(goal_x,aim);
         if (d < best) { best = d; r = b; }
     }
     var view_wall = 0.;
-    if (abs(aim.y-roof) < best) { r = vec4<f32>(0.,roof,v.x,gy-roof); view_wall = 1.; }
+    if (abs(aim.y-roof) < best) { r = vec4f(0.,roof,v.x,gy-roof); view_wall = 1.; }
     var ac = act_zero();
     if (r.z == 0.) { return ac; }
     let side = select(-1.,1.,abs(x-r.x) > abs(x-r.x-r.z));
-    ac.a = vec4<f32>(A_CLIMB,10.,0.,side);
-    ac.e = r; ac.g = vec4<f32>(side,0.,1.,view_wall);
+    ac.a = vec4f(A_CLIMB,10.,0.,side);
+    ac.e = r; ac.g = vec4f(side,0.,1.,view_wall);
     return act_at(ac,x,gy);
 }
 // Save nudges use the same ledges and climb phases as roaming. q.z owns the route.
-fn save_rect() -> vec4<f32> {
+fn save_rect() -> vec4f {
     if (!behaviour(32u)) { return EDGE_NONE; }
     for (var i = 0u; i < min(sc.edge_count,16u); i++) {
         let e = sc_edge(i);
@@ -105,11 +105,11 @@ fn save_rect() -> vec4<f32> {
     }
     return EDGE_NONE;
 }
-fn nudge_start(x: f32, button: vec4<f32>) -> Act {
+fn nudge_start(x: f32, button: vec4f) -> Act {
     let v = view_pt(); let gy = floor_y(); let half = cat_size().x*.5;
     let cx = clamp(button.x+button.z*.5,half,v.x-half);
     let bottom = button.y+button.w;
-    var ledge = vec4<f32>(0.,gy,v.x,CLIMB_BAND);
+    var ledge = vec4f(0.,gy,v.x,CLIMB_BAND);
     var virtual_wall = 2.;
     // The ribbon's lower outline is the view wall used by roaming.
     var roof = GROUND*cat_k()+8.;
@@ -118,7 +118,7 @@ fn nudge_start(x: f32, button: vec4<f32>) -> Act {
         if (e.kind == 1u && e.rect.y < v.y*.25) { roof = max(roof,e.rect.y+e.rect.w); }
     }
     if (roof >= bottom && roof < ledge.y) {
-        ledge = vec4<f32>(0.,roof,v.x,gy-roof); virtual_wall = 1.;
+        ledge = vec4f(0.,roof,v.x,gy-roof); virtual_wall = 1.;
     }
     for (var i = 0u; i < min(sc.edge_count,16u); i++) {
         let e = sc_edge(i); let r = e.rect;
@@ -128,20 +128,20 @@ fn nudge_start(x: f32, button: vec4<f32>) -> Act {
     }
     var ac = act_zero();
     let side = select(-1.,1.,abs(x-ledge.x) > abs(x-ledge.x-ledge.z));
-    ac.a = vec4<f32>(A_CLIMB,select(0.,3.,virtual_wall > .5),0.,side);
-    ac.e = ledge; ac.g = vec4<f32>(side,0.,1.,virtual_wall);
-    ac.q = vec4<f32>(cx,0.,1.,0.);
+    ac.a = vec4f(A_CLIMB,select(0.,3.,virtual_wall > .5),0.,side);
+    ac.e = ledge; ac.g = vec4f(side,0.,1.,virtual_wall);
+    ac.q = vec4f(cx,0.,1.,0.);
     return act_at(ac,x,gy);
 }
-fn climb_h(ac: Act, x0: f32, y0: f32, x1: f32, y1: f32) -> Act { var o = ac; o.h = vec4<f32>(x0,y0,x1,y1); return o; }
+fn climb_h(ac: Act, x0: f32, y0: f32, x1: f32, y1: f32) -> Act { var o = ac; o.h = vec4f(x0,y0,x1,y1); return o; }
 fn climb_face(ac: Act, f: f32) -> Act { var o = ac; o.a.w = f; return o; }
-fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
+fn climb_update(ac0: Act, dt: f32, view: vec2f) -> Act {
     var ac = ac0;
     let k = cat_k(); let rs = ride_scale(); let gy = floor_y(); let half = cat_size().x*.5;
     if (sc.reduced_motion > .5 && ac.q.z < .5) { return act_end(ac,2.); }
     var found = edge_find(ac.e);
     let roaming = ac.g.z > .5;
-    if (roaming && ac.g.w > .5) { found = vec4<f32>(0.,ac.e.y,view.x,gy-ac.e.y); }
+    if (roaming && ac.g.w > .5) { found = vec4f(0.,ac.e.y,view.x,gy-ac.e.y); }
     var ph = ac.a.y; let side = ac.g.x;
     var pos = act_pos(ac);
     if (found.z > 0.) { ac.e = found; }
@@ -153,7 +153,7 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
     if (found.z <= 0. && (ph < 8. || ph == 10.)) {
         // the edge is gone: if the cat was on it, it drops to the floor where it is
         if (ph == 0. || ph == 10.) { return act_end(ac,1.); }
-        let c0 = select(vec2<f32>(pos.x,pos.y-49.*k),vec2<f32>(pos.x+side*50.*k,pos.y+select(26.*k,-26.*k,ph == 1.)),ph == 1. || ph == 7.);
+        let c0 = select(vec2f(pos.x,pos.y-49.*k),vec2f(pos.x+side*50.*k,pos.y+select(26.*k,-26.*k,ph == 1.)),ph == 1. || ph == 7.);
         let x1 = clamp(c0.x,half,view.x-half);
         ac = act_ph(ac,9.);
         return climb_h(climb_face(ac,select(-1.,1.,x1 >= c0.x)),c0.x,c0.y,x1,gy-49.*k);
@@ -206,7 +206,7 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
         }
     } else if (ph == 1.) {
         ac.g.y += stp;
-        pos = vec2<f32>(wallx,gy-25.*k-ac.g.y);
+        pos = vec2f(wallx,gy-25.*k-ac.g.y);
         ac = act_at(ac,pos.x,pos.y);
         if (pos.y <= topy+66.*k) {
             ac = act_ph(ac,2.);
@@ -261,7 +261,7 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
         ac = act_at(act_ph(ac,7.),wallx,topy+1.); ac.g.y = 0.;
     } else if (ph == 7.) {
         ac.g.y += stp;
-        pos = vec2<f32>(wallx,topy+1.+ac.g.y);
+        pos = vec2f(wallx,topy+1.+ac.g.y);
         ac = act_at(ac,pos.x,pos.y);
         if (pos.y >= gy-70.*k) {
             ac = act_ph(ac,8.);
@@ -275,17 +275,17 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
 }
 fn climb_rest_len() -> f32 { return 16.+groom_len()+stretch_len()+2.; }
 // The rest on top: sit, groom, sit, loaf, stretch, sit, as modes of the plain visit.
-fn climb_rest_mode(t: f32) -> vec2<f32> {   // (mode, age)
+fn climb_rest_mode(t: f32) -> vec2f {   // (mode, age)
     let g = groom_len(); let a = 5.+g; let b = a+3.; let c = b+8.; let d = c+stretch_len();
-    if (t < 5.) { return vec2<f32>(2.,t); }
-    if (t < a) { return vec2<f32>(11.,t-5.); }
-    if (t < b) { return vec2<f32>(2.,t-a); }
-    if (t < c) { return vec2<f32>(10.,t-b); }
-    if (t < d) { return vec2<f32>(12.,t-c); }
-    return vec2<f32>(2.,t-d);
+    if (t < 5.) { return vec2f(2.,t); }
+    if (t < a) { return vec2f(11.,t-5.); }
+    if (t < b) { return vec2f(2.,t-a); }
+    if (t < c) { return vec2f(10.,t-b); }
+    if (t < d) { return vec2f(12.,t-c); }
+    return vec2f(2.,t-d);
 }
 fn climb_draw(ac: Act, seed: f32) -> Draw {
-    var corner_ac = array<vec2<f32>,4>(vec2<f32>(106.,74.),vec2<f32>(106.,74.),vec2<f32>(106.,52.),vec2<f32>(106.,26.));
+    var corner_ac = array<vec2f,4>(vec2f(106.,74.),vec2f(106.,74.),vec2f(106.,52.),vec2f(106.,26.));
     let k = cat_k(); let rs = ride_scale(); let gy = floor_y();
     let ph = ac.a.y; let t = ac.a.z; let face = ac.a.w; let side = ac.g.x;
     let r = ac.e; let pos = act_pos(ac);
@@ -304,7 +304,7 @@ fn climb_draw(ac: Act, seed: f32) -> Draw {
         if (ac.g.z > .5) {
             let b = textureLoad(sc_state,vec2<i32>(0,0),0);
             let quiet = textureLoad(sc_state,vec2<i32>(2,0),0).z;
-            m = vec2<f32>(select(2.,3.,quiet >= 4. && t > 24.),t);
+            m = vec2f(select(2.,3.,quiet >= 4. && t > 24.),t);
             if (b.y == 16. || b.y == 17.) { m = b.yz; }
         }
         let cell_ = pose_at(m.x,pos.x,topy-GROUND*k+55.*k,m.y,face,seed);
@@ -314,13 +314,13 @@ fn climb_draw(ac: Act, seed: f32) -> Draw {
         let cyc = max(SIDE_STRIDE*k,1.);
         let off = select(2./16.,0.,ph == 1.);
         let f = SIDE.x+(floor(fract(ac.g.y/cyc+off)*SIDE.y+.5)%SIDE.y);
-        var d = draw_new(f,vec2<f32>(wallx,pos.y),vec2<f32>(50.,29.),side,k);
+        var d = draw_new(f,vec2f(wallx,pos.y),vec2f(50.,29.),side,k);
         d.fy = select(1.,-1.,ph == 1.);
         return d;
     }
     if (ph == 6.) {
         let i = select(select(select(3u,2u,t < .96),1u,t < .68),0u,t < .28);
-        return draw_new(CORNER.x+f32(i),vec2<f32>(wallx,topy),corner_ac[i],side,k);
+        return draw_new(CORNER.x+f32(i),vec2f(wallx,topy),corner_ac[i],side,k);
     }
     // 2, 8, 9: a leap from h.xy to h.zw (body centres)
     let lift = select(38.*rs,min(38.*rs+.35*abs(ac.h.y-ac.h.w),120.*rs),ph == 2.);

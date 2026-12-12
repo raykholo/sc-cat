@@ -16,7 +16,7 @@ cw, ch = layout['cell_px']
 animations = {a['name']: a for a in layout['animations']}
 scratch = ROOT/'.lane/breeds'
 scratch.mkdir(parents=True, exist_ok=True)
-for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
+for breed in ('persian', 'scottish-fold'):
     coat = p.check.load(ROOT/f'coats/{breed}.json')
     p.render(coat, ROOT/f'docs/img/{breed}.png')
     frames = []
@@ -38,10 +38,8 @@ for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
 # Each sheet has the original five poses on the left and the revised poses on the right.
 review = ROOT/'media/review'
 review.mkdir(parents=True, exist_ok=True)
-for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
-    before = scratch/f'{breed}-before.png'
-    before.write_bytes(subprocess.check_output(
-        ['git', 'show', f'{"26ec87f" if breed in ("lion","persian") else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
+for breed in ('persian', 'scottish-fold'):
+    before = review/f'{breed}-before.png'
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)

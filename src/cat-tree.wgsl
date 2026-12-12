@@ -34,22 +34,22 @@ const TREE_KICK = 1.2;         // the swat starts this far into the cycle
 const TOY_LEN = 54.;          // pendulum length in cell points
 const TOY_KICK = 4.5;          // rad/s a swat gives the toy
 const TOY_R = 84.;            // the toy's box: half a side, cell points
-const TREE_PAW = vec2<f32>(43.,-5.);   // the swatting paw tip from the cat's centre and ground line, cell points
+const TREE_PAW = vec2f(43.,-5.);   // the swatting paw tip from the cat's centre and ground line, cell points
 const TOY_MOUSE = 56.;        // hook to the mouse's centre, cell points
 
 struct Tree {
     ok: bool,
-    perch: vec2<f32>,
-    door: vec2<f32>,
+    perch: vec2f,
+    door: vec2f,
     dv: bool,
-    hook: vec2<f32>,
+    hook: vec2f,
     zu: f32,
 }
 fn tree_read() -> Tree {
     var t: Tree;
-    t.perch = vec2<f32>(sc_value(0u),sc_value(1u));
-    t.door = vec2<f32>(sc_value(2u),sc_value(3u));
-    t.hook = vec2<f32>(sc_value(5u),sc_value(6u));
+    t.perch = vec2f(sc_value(0u),sc_value(1u));
+    t.door = vec2f(sc_value(2u),sc_value(3u));
+    t.hook = vec2f(sc_value(5u),sc_value(6u));
     t.dv = sc_value(4u) > .5;
     t.ok = min(min(t.perch.x,t.perch.y),min(min(t.hook.x,t.hook.y),min(t.door.x,t.door.y))) > .5;   // -1 hides; 0 is a host that sends nothing
     var zu = sc_value(7u);
@@ -58,63 +58,63 @@ fn tree_read() -> Tree {
     return t;
 }
 fn tree_k(t: Tree) -> f32 { return TREE_K*t.zu; }
-fn tree_foot(t: Tree) -> vec2<f32> { return t.perch+vec2<f32>(0.,TREE_FOOT_MM*t.zu); }
+fn tree_foot(t: Tree) -> vec2f { return t.perch+vec2f(0.,TREE_FOOT_MM*t.zu); }
 // The ground line of the plate in front of the post, of the nap on the perch, of the crouch beside the toy.
 fn tree_plate_y(t: Tree) -> f32 { return tree_foot(t).y+3.*t.zu; }
-fn tree_nap_pt(t: Tree) -> vec2<f32> { return vec2<f32>(t.perch.x,t.perch.y+3.5*t.zu); }
+fn tree_nap_pt(t: Tree) -> vec2f { return vec2f(t.perch.x,t.perch.y+3.5*t.zu); }
 fn tree_toy_side(t: Tree) -> f32 { return select(1.,-1.,t.hook.x < t.perch.x-1.); }
-fn tree_mouse(t: Tree) -> vec2<f32> { return t.hook+vec2<f32>(0.,TOY_MOUSE*tree_k(t)); }
-fn tree_bat_pt(t: Tree, face: f32) -> vec2<f32> {
+fn tree_mouse(t: Tree) -> vec2f { return t.hook+vec2f(0.,TOY_MOUSE*tree_k(t)); }
+fn tree_bat_pt(t: Tree, face: f32) -> vec2f {
     let k = tree_k(t); let m = tree_mouse(t);
-    return vec2<f32>(m.x-face*TREE_PAW.x*k,m.y-TREE_PAW.y*k);
+    return vec2f(m.x-face*TREE_PAW.x*k,m.y-TREE_PAW.y*k);
 }
 fn tree_post_r(t: Tree) -> f32 { return 6.7*t.zu; }
 fn tree_wall_x(t: Tree, side: f32) -> f32 { return t.perch.x+side*tree_post_r(t)*.5; }
 // The doorway circle, view points.
 fn tree_door_r(t: Tree) -> f32 { return DOOR_R_MM*t.zu; }
 
-fn tree_gait(x: f32, face: f32, a: vec3<f32>, stride: f32, k: f32) -> f32 {
+fn tree_gait(x: f32, face: f32, a: vec3f, stride: f32, k: f32) -> f32 {
     let cycle = max(stride*k,.5);
     let ph = fract(x*face/cycle);
     return a.x+(floor(ph*a.y+.5)%a.y);
 }
-fn tree_snap(x: f32, face: f32, a: vec3<f32>, stride: f32, k: f32) -> f32 {
+fn tree_snap(x: f32, face: f32, a: vec3f, stride: f32, k: f32) -> f32 {
     let q = max(stride*k,.5)/a.y;
     return floor(x*face/q+.5)*q*face;
 }
-fn tree_stand(cell_: f32, x: f32, gy: f32, face: f32, k: f32) -> Draw { return draw_new(cell_,vec2<f32>(x,gy),vec2<f32>(85.,GROUND),face,k); }
+fn tree_stand(cell_: f32, x: f32, gy: f32, face: f32, k: f32) -> Draw { return draw_new(cell_,vec2f(x,gy),vec2f(85.,GROUND),face,k); }
 // A leap from body centre p0 to p1, `lift` points high (the climb's leap with the tree's scale).
-fn tree_leap(t: f32, p0: vec2<f32>, p1: vec2<f32>, face: f32, lift: f32, k: f32) -> Draw {
+fn tree_leap(t: f32, p0: vec2f, p1: vec2f, face: f32, lift: f32, k: f32) -> Draw {
     if (t < LEAP_AIR) {
         let u = t/LEAP_AIR;
-        let c = mix(p0,p1,u)-vec2<f32>(0.,lift*sin(PI*u));
-        return draw_new(POUNCE.x+select(7.,6.,u < .45),c,vec2<f32>(85.,55.),face,k);
+        let c = mix(p0,p1,u)-vec2f(0.,lift*sin(PI*u));
+        return draw_new(POUNCE.x+select(7.,6.,u < .45),c,vec2f(85.,55.),face,k);
     }
     let tt = t-LEAP_AIR;
     var f = 8.;
     if (tt >= .08) { f = 9.; }
     if (tt >= .20) { f = 10.; }
     if (tt >= .40) { f = 11.; }
-    return draw_new(POUNCE.x+f,vec2<f32>(p1.x+face*39.*k,p1.y+49.*k),vec2<f32>(124.,GROUND),face,k);
+    return draw_new(POUNCE.x+f,vec2f(p1.x+face*39.*k,p1.y+49.*k),vec2f(124.,GROUND),face,k);
 }
 
-fn tree_start(t: Tree, view: vec2<f32>) -> Act {
+fn tree_start(t: Tree, view: vec2f) -> Act {
     var ac = act_zero();
     let foot = tree_foot(t);
     let from_right = foot.x > view.x*.5;
     let side = select(-1.,1.,from_right);
-    ac.a = vec4<f32>(A_TREE,0.,0.,-side);
+    ac.a = vec4f(A_TREE,0.,0.,-side);
     ac = act_at(ac,select(-40.,view.x+40.,from_right),tree_plate_y(t));
-    ac.g = vec4<f32>(side,0.,0.,0.);   // side of the post, climbed height, trot (1) or walk (0)
+    ac.g = vec4f(side,0.,0.,0.);   // side of the post, climbed height, trot (1) or walk (0)
     return ac;
 }
-fn tree_h(ac: Act, x0: f32, y0: f32) -> Act { var o = ac; o.h = vec4<f32>(x0,y0,0.,0.); return o; }
+fn tree_h(ac: Act, x0: f32, y0: f32) -> Act { var o = ac; o.h = vec4f(x0,y0,0.,0.); return o; }
 // Where the cat's body centre is now (for a leap that starts from it).
-fn tree_centre(ac: Act, t: Tree) -> vec2<f32> {
+fn tree_centre(ac: Act, t: Tree) -> vec2f {
     let k = tree_k(t); let pos = act_pos(ac);
     let ph = ac.a.y;
     if (ph == 1. || ph == 3.) { return pos; }
-    return vec2<f32>(pos.x,pos.y-49.*k);
+    return vec2f(pos.x,pos.y-49.*k);
 }
 // The impulse a swat gives the toy when the cycle crosses its kick moment between t0 and t1.
 fn tree_kick(a0: f32, a1: f32, face: f32) -> f32 {
@@ -123,7 +123,7 @@ fn tree_kick(a0: f32, a1: f32, face: f32) -> f32 {
     return select(0.,-TOY_KICK*face,crossed);
 }
 
-fn tree_update(ac0: Act, dt: f32, view: vec2<f32>, moved: bool, t: Tree) -> Act {
+fn tree_update(ac0: Act, dt: f32, view: vec2f, moved: bool, t: Tree) -> Act {
     var ac = ac0; let k = tree_k(t);
     if (sc.reduced_motion > .5 || !t.ok) { return act_end(ac,2.); }
     var ph = ac.a.y; var pos = act_pos(ac);
@@ -133,7 +133,7 @@ fn tree_update(ac0: Act, dt: f32, view: vec2<f32>, moved: bool, t: Tree) -> Act 
         if (ph == 0.) { return act_end(ac,2.); }
         let c = tree_centre(ac,t);
         let foot = tree_foot(t);
-        let to = vec2<f32>(foot.x+side*(tree_post_r(t)+26.*k),tree_plate_y(t)-49.*k);
+        let to = vec2f(foot.x+side*(tree_post_r(t)+26.*k),tree_plate_y(t)-49.*k);
         ac = act_ph(ac,8.);
         ac = tree_h(ac,c.x,c.y);
         ac.a.w = select(-1.,1.,to.x >= c.x);
@@ -236,17 +236,17 @@ fn tree_draw(ac: Act, seed: f32) -> Draw {
     if (ph == 1.) {
         let cyc = max(SIDE_STRIDE*k,.5);
         let f = SIDE.x+(floor(fract(ac.g.y/cyc)*SIDE.y+.5)%SIDE.y);
-        var d = draw_new(f,vec2<f32>(pos.x,pos.y),vec2<f32>(50.,29.),side,k);
+        var d = draw_new(f,vec2f(pos.x,pos.y),vec2f(50.,29.),side,k);
         d.fy = -1.;
         return d;
     }
     if (ph == 2. || ph == 4. || ph == 8.) {
         let p0 = ac.h.xy;
         var p1 = t.door;
-        if (ph == 4.) { p1 = tree_nap_pt(t)-vec2<f32>(0.,49.*k); }
+        if (ph == 4.) { p1 = tree_nap_pt(t)-vec2f(0.,49.*k); }
         if (ph == 8.) {
             let foot = tree_foot(t);
-            p1 = vec2<f32>(foot.x+side*(tree_post_r(t)+26.*k),tree_plate_y(t)-49.*k);
+            p1 = vec2f(foot.x+side*(tree_post_r(t)+26.*k),tree_plate_y(t)-49.*k);
         }
         let lift = min(10.*k+.35*abs(p0.y-p1.y)+.15*abs(p0.x-p1.x),120.*k);
         return tree_leap(tm,p0,p1,face,lift,k);
@@ -256,7 +256,7 @@ fn tree_draw(ac: Act, seed: f32) -> Draw {
         var c = NOOK.x;
         let bp = tm%5.;
         if (bp > 3.9 && bp < 4.9) { c = NOOK.x+select(1.,2.,bp > 4.15 && bp < 4.45); }
-        var d = draw_new(c,t.door,vec2<f32>(85.,70.),face,k*1.3);
+        var d = draw_new(c,t.door,vec2f(85.,70.),face,k*1.3);
         d.show = t.dv;
         return d;
     }
@@ -277,7 +277,7 @@ fn tree_draw(ac: Act, seed: f32) -> Draw {
     return tree_stand(TBAT.x+f,pos.x,pos.y,face,k);
 }
 // The doorway clip of the curled-up cat: 1 inside the circle, 0 outside (a soft edge a point wide).
-fn tree_clip(ac: Act, p: vec2<f32>) -> f32 {
+fn tree_clip(ac: Act, p: vec2f) -> f32 {
     if (ac.a.y != 3.) { return 1.; }
     let t = tree_read();
     let r = tree_door_r(t);
@@ -285,8 +285,8 @@ fn tree_clip(ac: Act, p: vec2<f32>) -> f32 {
 }
 
 // ---- the toy ----
-fn toy_state(prev: vec4<f32>, kick: f32, dt: f32, on: bool) -> vec4<f32> {
-    if (!on) { return vec4<f32>(0.); }
+fn toy_state(prev: vec4f, kick: f32, dt: f32, on: bool) -> vec4f {
+    if (!on) { return vec4f(0.); }
     var a = prev.x; var w = prev.y+kick;
     let n = clamp(i32(ceil(dt/R_H_SUB)),1,R_MAX_SUB);
     let h = dt/f32(n);
@@ -294,7 +294,7 @@ fn toy_state(prev: vec4<f32>, kick: f32, dt: f32, on: bool) -> vec4<f32> {
         let thdd = -(R_GRAV/TOY_LEN)*sin(a)-R_DAMP*w;
         w += thdd*h; a += w*h;
     }
-    return vec4<f32>(clamp(a,-1.4,1.4),w,0.,0.);
+    return vec4f(clamp(a,-1.4,1.4),w,0.,0.);
 }
 fn toy_angle() -> f32 {
     if (sc.reduced_motion > .5) { return 0.; }
@@ -303,18 +303,18 @@ fn toy_angle() -> f32 {
 fn toy_place() -> ScSprite {
     let t = tree_read();
     let r = TOY_R*tree_k(t);
-    return ScSprite(vec4<f32>(t.hook.x-r,t.hook.y-r,2.*r,2.*r),u32(t.ok),0u);
+    return ScSprite(vec4f(t.hook.x-r,t.hook.y-r,2.*r,2.*r),u32(t.ok),0u);
 }
-fn toy_overlay(px: ScSpritePixel) -> vec4<f32> {
+fn toy_overlay(px: ScSpritePixel) -> vec4f {
     let t = tree_read();
-    if (!t.ok) { return vec4<f32>(0.); }
+    if (!t.ok) { return vec4f(0.); }
     let k = tree_k(t);
     let box = toy_place().rect;
     let th = toy_angle();
     let l = (box.xy+px.uv*box.zw-t.hook)/k;
     let c = cos(th); let s = sin(th);
-    let q = (vec2<f32>(85.,8.)+vec2<f32>(c*l.x+s*l.y,-s*l.x+c*l.y))/CELL_PT;
-    if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) { return vec4<f32>(0.); }
+    let q = (vec2f(85.,8.)+vec2f(c*l.x+s*l.y,-s*l.x+c*l.y))/CELL_PT;
+    if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) { return vec4f(0.); }
     let swung = abs(textureLoad(sc_state,vec2<i32>(11,0),0).y) > 1.5;
     return coat_sample(cell(u32(TOY.x+select(0.,1.,swung))),q);
 }

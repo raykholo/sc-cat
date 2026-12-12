@@ -18,6 +18,12 @@ class ChonkTests(unittest.TestCase):
                     for y in (bounds[1], bounds[3], 100, 140, 156):
                         self.assertAlmostEqual(p.chonk_source(x,y,255,165,None,amount,1,bounds)[1],y)
 
+    def test_max_keeps_legs_in_front_at_original_height(self):
+        leg = lambda x,y: bytes((1,2,100,100))
+        for bounds in p.body_bounds:
+            for y in (100,120,140,156):
+                self.assertEqual(p.chonk_source(120,y,255,165,leg,1,1,bounds)[1],y)
+
     def test_anchors_and_continuity_in_every_cell(self):
         for bounds in p.body_bounds:
             for amount in (0, .15, .3, .65, 1):
@@ -31,7 +37,9 @@ class ChonkTests(unittest.TestCase):
                     self.assertAlmostEqual(sy,156)
                     self.assertGreater(sx,previous)
                     previous = sx
-                # Changing ownership at a leg or head edge cannot switch the warp.
+                # Lean keeps its continuous original warp; max layers legs.
+                if amount > .3:
+                    continue
                 for mask in (bytes((1,1,100,100)), bytes((1,2,100,100)), bytes((1,0,100,100))):
                     self.assertEqual(warp(100,100),warp(100,100,lambda x,y: mask))
 
