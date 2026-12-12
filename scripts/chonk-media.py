@@ -25,7 +25,7 @@ scratch=ROOT/'.lane/chonk'; scratch.mkdir(parents=True,exist_ok=True)
 stills=[]
 for name,amount in [('lean',0),('default',.3),('max',1)]:
  frames=[]; durations=[]
- for pose in ('walk','sit','loaf'):
+ for pose in ('walk','sit','loaf','groom','stretch','nap','pounce'):
   a=animations[pose]
   for i in range(a['frames']):
    raw=p.frame(p.DEFAULT,a['first']+i,w,atlas,mask,layout,amount)
@@ -35,3 +35,9 @@ for name,amount in [('lean',0),('default',.3),('max',1)]:
  subprocess.run(['magick',*frames,'-background','#eef1f4','-alpha','remove','-loop','0',str(ROOT/f'media/chonk-{name}.gif')],check=True)
  stills.append(str(scratch/f'{name}-walk-0.png'))
 subprocess.run(['magick',*stills,'+append',str(ROOT/'docs/img/chonk.png')],check=True)
+
+# Retain the owner-supplied baseline for reproducible before/after reviews.
+before = ROOT/'media/review/chonk-before.png'
+if before.exists():
+ (ROOT/'media/review').mkdir(parents=True,exist_ok=True)
+ subprocess.run(['magick',str(before),str(ROOT/'docs/img/chonk.png'),'-append','-background','#eef1f4','-alpha','remove',str(ROOT/'media/review/chonk-before-after.png')],check=True)

@@ -7,6 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 DEFAULT=check.load(ROOT/'coats/default.json')
+body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 KEYS=['fur','stripes','belly','paws','blaze','eyes','tail_tip','ear_inner']
 def rgb(s): return [int(s[i:i+2],16)/255 for i in (1,3,5)]
 def coat(c,m,file):
@@ -38,22 +39,22 @@ def coat(c,m,file):
  if file['stripes'] is None and (part<=5 or part==7):
   return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
  return bytes([round(max(.008,min(.98,(a*.88+.025)*shade))*255) for a in target]+[c[3]])
-def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1):
+def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  if amount==0 and size==0: amount=.3
  amount=max(0,min(1,amount))
  if amount==.3: return x,y
  original=mask_at(x,y)
  if original[0] and original[1]&3!=1: return x,y
- best=100; body=None
- for j in (-1,0,1):
-  for i in (-1,0,1):
-   m=mask_at(round(x+i*.035*cw),round(y+j*.035*ch))
-   distance=(i*.035)**2+(j*.035)**2
-   if 1<=m[0]<=3 and m[1]&3==1 and distance<best: best=distance; body=m
- if body is None: return x,y
- u,v=body[2]/255,body[3]/255
- sx=round(x-(amount-.3)*(.5-u)*.10*cw)
- sy=round(y-(amount-.3)*v*v*.055*ch)
+ strength=(amount-.3)/(.7 if amount>.3 else .3)
+ x0,y0,x1,y1=bounds
+ if x1<=x0: return x,y
+ center=(x0+x1)*.5
+ sx=(x-center)/(1+strength*.20)+center
+ u=max(0,min(1,(sx-x0)/(x1-x0)))
+ arc=math.sin(u*math.pi)**2
+ sag=strength*min(19,max(0,156-4-y1))
+ bottom=y1+(sag+min(strength,0)*14)*arc
+ sy=y0+(y-y0)*(y1-y0)/max(1,bottom-y0)
  m=mask_at(sx,sy)
  if m[0] and m[1]&3!=1: return x,y
  return sx,sy
@@ -89,15 +90,16 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  def at(data,x,y):
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   x,y=round(x),round(y)
+  if not (0<=x<cw and 0<=y<ch): return bytes(4)
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):
    bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house")
-   sx,sy=chonk_source(round(bx),round(by),cw,ch,lambda a,b:at(mask,a,b),amount,size)
+   sx,sy=chonk_source(round(bx),round(by),cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
    p=(y*cw+x)*4
-   if file.get('breed','house')=='house':
+   if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
    else:
     fx,fy=sx+bx-round(bx),sy+by-round(by)

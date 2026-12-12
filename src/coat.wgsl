@@ -54,27 +54,24 @@ fn chonk_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     var amount = clamp(settings.x, 0.0, 1.0);
     if settings.x == 0.0 && settings.z == 0.0 { amount = 0.3; }
     if amount == 0.3 { return uv; }
-    let delta = amount - 0.3;
+    let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
+    let packed = CHONK_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
+    let box = vec4<f32>(f32(packed & 255u),f32((packed>>8u)&255u),f32((packed>>16u)&255u),f32(packed>>24u));
+    if box.z <= box.x { return uv; }
     let original = sc_mask_load(cell_rect, uv);
-    // Head, legs, tail, and props always keep their original samples.
     if original.x != 0u && (original.y & 3u) != 1u { return uv; }
-    var source = uv;
-    // Find the nearest body texel, including just outside its outlined silhouette.
-    var best = 100.0;
-    var body = vec4<u32>(0u);
-    for (var j = -1; j <= 1; j++) {
-        for (var i = -1; i <= 1; i++) {
-            let offset = vec2<f32>(f32(i)*0.035, f32(j)*0.035);
-            let m = sc_mask_load(cell_rect, clamp(uv+offset,vec2<f32>(0.0),vec2<f32>(1.0)));
-            if m.x >= 1u && m.x <= 3u && (m.y & 3u) == 1u && dot(offset,offset) < best {
-                best = dot(offset,offset); body = m;
-            }
-        }
-    }
-    if best == 100.0 { return uv; }
-    let local = vec2<f32>(body.zw)/255.0;
-    // Inverse horizontal girth and lower-belly sag; the back never rises.
-    source = uv - delta*vec2<f32>((0.5-local.x)*0.10, local.y*local.y*0.055);
+    let strength = select((amount-0.3)/0.3,(amount-0.3)/0.7,amount > 0.3);
+    let center = (box.x+box.z)*0.5;
+    let girth = 1.0+strength*0.20;
+    let x = (uv.x*CELL.x-center)/girth+center;
+    let u = clamp((x-box.x)/(box.z-box.x),0.0,1.0);
+    // Zero displacement at the back; a smooth belly arc joins chest and hips.
+    let arc = sin(u*3.14159265);
+    let sag = strength*min(19.0,max(0.0,GROUND*1.5-4.0-box.w));
+    let lean = min(strength,0.0)*14.0;
+    let bottom = box.w+(sag+lean)*arc*arc;
+    let y = box.y+(uv.y*CELL.y-box.y)*(box.w-box.y)/max(1.0,bottom-box.y);
+    let source = vec2<f32>(x,y)/CELL;
     let sampled = sc_mask_load(cell_rect, source);
     if sampled.x != 0u && (sampled.y & 3u) != 1u { return uv; }
     return source;
