@@ -13,14 +13,10 @@ python3 scripts/chonk-bounds.py
 for coat in coats/*.json; do
     [ "$coat" = coats/coat.schema.json ] || python3 scripts/check-coat.py "$coat"
 done
-mkdir -p dist/coat-previews
-python3 scripts/coat-preview.py coats/default.json dist/coat-previews/default.png
-for name in tabby tuxedo calico persian scottish-fold lion tiger; do
-    python3 scripts/coat-preview.py "coats/$name.json" "dist/coat-previews/$name.png"
-done
+python3 scripts/coat-golden.py
 python3 scripts/coat-streaks.py
 mkdir -p docs/img
-cp dist/coat-previews/{default,tabby,tuxedo,calico,persian,scottish-fold,lion,tiger}.png docs/img/
+cp .lane/coat-previews/{default,tabby,tuxedo,calico,persian,scottish-fold,lion,tiger}.png docs/img/
 rm -rf ${CAT_DIST:-dist}/pkg && mkdir -p ${CAT_DIST:-dist}/pkg
 python3 src/make-placeholder-atlas.py --wgsl > ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 # The animated cat is the visit machine plus its acts; the still cat needs only the shared helpers.  Comments

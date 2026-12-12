@@ -39,3 +39,25 @@ across walk, sit, nap, look_up, and loaf at all three chonk values, with both
 omitted and explicit house breed, had zero differences. The build also checks
 all atlas cells against direct atlas reads at default chonk and old-host settings.
 These CPU checks do not replace host GPU rendering checks.
+
+`bash build.sh` runs `scripts/coat-golden.py` before packaging. Every coat JSON
+(except the schema) is rendered and compared with `tests/golden/<coat>.png`.
+The tolerance is two levels per RGBA channel; a failure names the pose and worst
+pixel and writes an amplified red difference image under `.lane/coat-previews/`.
+These are regression references, so review image changes before accepting them.
+Refresh deliberately with `UPDATE_GOLDEN=1 bash build.sh`, then review the golden
+and documentation image diffs together. The property checks still run on refresh.
+
+Independent checks require exact default orange atlas pixels, blaze boundary
+runs of at most 12 atlas pixels horizontally or vertically in each preview pose,
+and unmarked calico fur within 12 channel levels of its configured colour.
+Calico samples use near-full form lightness (60–63), excluding patches.
+The stripe check covers every coat: the mean lightness limit is 0.025 without
+stripes, and 0.35 with intentional stripes.
+
+The preview records a SHA-256 of `src/coat.wgsl`. Any shader edit fails the gate
+until a reviewer checks the CPU mirror and updates `COAT_WGSL_SHA256` in
+`scripts/coat-preview.py`. Hashing the whole small shader is deliberately
+conservative: it covers the bypass, sampling wrapper, and colour arithmetic
+without maintaining a fragile WGSL parser. This is a review tripwire, rather
+than a proof of numerical equivalence between GPU and CPU implementations.

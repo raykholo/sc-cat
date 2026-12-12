@@ -6,6 +6,8 @@ ROOT=Path(__file__).resolve().parents[1]
 def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
+# Update only after reviewing the CPU mirror against the shader.
+COAT_WGSL_SHA256 = 'e9b9329b1251534fa6b7323bbf14c2ae5139cf93beac9b2ad3c4234502dfbbc4'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
