@@ -2,6 +2,8 @@
 
 A ginger cat that roams around the SolidCraft window while you work.
 
+Choose the [lion](media/bigcat-lion.gif) with its mane and tail tuft, or the boldly striped [tiger](media/bigcat-tiger.gif); both presets scale the cat to 1.6× and support chonkiness.
+
 ![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
 
 ## What the cat does

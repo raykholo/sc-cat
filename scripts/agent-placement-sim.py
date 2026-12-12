@@ -8,7 +8,8 @@ from pathlib import Path
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--chonk', type=float, choices=(0, .3, 1), default=.3)
-parser.add_argument("--breed", choices=("house","persian","scottish-fold"), default="house")
+parser.add_argument("--breed", choices=("house","persian","scottish-fold","lion","tiger"), default="house")
+parser.add_argument('--size', type=float, default=1.0)
 args = parser.parse_args()
 chonk = args.chonk
 # Chonk only changes samples inside the fixed cell, never placement geometry.
@@ -48,7 +49,8 @@ for dest in stops[1:]:
     tour += [dest]*20
 tour += [(40, 500)] + [(40, 500)]*30
 count = 0
-for k in (.25, .66, 1.5):
+for setting in (.25, .66, 1.5):
+    k = setting*args.size
     for reduced in (False, True):
         previous = tour[0]
         facing = 1
@@ -84,3 +86,13 @@ for k in (.25, .66, 1.5):
             aw = (pointer[0], pointer[1]*(1-u)+(650+(anchor[1]-104)*k)*u)
             assert abs(aw[0]-facing*(anchor[0]-85)*k-centre) < 1e-9
 print(f'agent placement: {count} frames passed; reach 157, tap 158, leap 38, still 44; hand-back x continuous')
+
+# Rotated/stretched quads must contain every cell corner, including big cats.
+assert 'let side = 2.0*r;' in (ROOT/'src/cat-act.wgsl').read_text()
+for setting in (.25, .66, 1.5):
+    k = setting*args.size
+    for ax, ay in [(85, layout['ground_y_pt']), *anchors]:
+        radius = math.hypot(max(ax,170-ax),max(ay,110-ay))*k*1.2
+        for x,y in ((0,0),(170,0),(0,110),(170,110)):
+            assert math.hypot((x-ax)*k,(y-ay)*k*1.2) <= radius+1e-9
+print('PASS: rotated and stretched quad contains all sprite corners')

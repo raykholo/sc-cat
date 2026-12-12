@@ -26,6 +26,16 @@ fn coat(c: vec4<f32>, cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
             }
         }
     }
+    let breed_settings = sc_palette(15u);
+    if breed_settings.z > 0.0 && breed_settings.y == 3.0 && m.y == 0u && m.x <= 5u {
+        // Leave the central face light within the darker mane.
+        if local.x > 0.62 || local.y < 0.24 || local.y > 0.78 { paint = vec4<f32>(sc_palette(6u).rgb,1.0); }
+    }
+    if breed_settings.z > 0.0 && breed_settings.y == 4.0 && (m.x == 1u || m.x == 2u || m.x == 7u) {
+        // Wide, curved bands extend the atlas stripes across head, legs, and tail.
+        let wave = abs(fract(local.x*5.0+local.y*local.y*0.65)-0.5);
+        if wave < 0.16 { paint = sc_palette(1u); }
+    }
     let weights = vec3<f32>(0.2126,0.7152,0.0722);
     let shade = dot(c.rgb,weights)/max(dot(base,weights),0.001);
     // A bounded highlight range keeps both black and white fur modelled.
@@ -71,7 +81,7 @@ fn breed_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     let settings = sc_palette(15u);
     if settings.x == 0.0 && settings.z == 0.0 { return uv; }
     let breed = settings.y;
-    if breed != 1.0 && breed != 2.0 { return uv; }
+    if breed != 1.0 && breed != 2.0 && breed != 3.0 { return uv; }
     let original = sc_mask_load(cell_rect,uv);
     var near = original;
     var offset = vec2<f32>(0.0);
@@ -95,6 +105,13 @@ fn breed_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
             return uv + vec2<f32>(-0.012, -(0.38-local.y)*0.12);
         }
         return uv;
+    }
+    if breed == 3.0 {
+        // A broad head/neck ruff and a bulb at the tail tip; legs stay anchored.
+        var growth = vec2<f32>(0.0);
+        if region == 0u { growth = vec2<f32>(0.14,0.15); }
+        if region == 3u && local.x > 0.78 { growth = vec2<f32>(0.055,0.13); }
+        return uv-vec2<f32>(0.5-local.x,local.y-0.5)*growth;
     }
     if region == 2u { return uv; }
     // Expand the whole sampled region, including its outline, continuously.

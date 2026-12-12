@@ -23,6 +23,10 @@ def coat(c,m,file):
    d=abs(local[0]-mark['at'][0]) if mark['shape']=='band' else math.dist(local,mark['at'])
    t=max(0,min(1,(d-mark['size']*.4)/(mark['size']*.1))); weight=1-t*t*(3-2*t)
    target=[a*(1-weight)+b*weight for a,b in zip(target,rgb(mark['colour']))]
+ if file.get('breed')=='lion' and region==0 and part<=5:
+  if local[0]>.62 or local[1]<.24 or local[1]>.78: target=rgb(file['tail_tip'])
+ if file.get('breed')=='tiger' and part in (1,2,7):
+  if abs((local[0]*5+local[1]**2*.65)%1-.5)<.16: target=rgb(file['stripes'])
  weights=[.2126,.7152,.0722]; shade=sum(a/255*b for a,b in zip(c,weights))/max(sum(a*b for a,b in zip(base,weights)),.001)
  if file['stripes'] is None and (part<=5 or part==7):
   return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
@@ -48,7 +52,7 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1):
  return sx,sy
 
 def breed_source(x,y,cw,ch,mask_at,breed):
- if breed not in ('persian','scottish-fold'): return x,y
+ if breed not in ('persian','scottish-fold','lion'): return x,y
  original=mask_at(x,y); near=original; offset=(0,0); best=100
  for j in (-1,0,1):
   for i in (-1,0,1):
@@ -61,6 +65,9 @@ def breed_source(x,y,cw,ch,mask_at,breed):
  if breed=='scottish-fold':
   if region==0 and v<.38: return round(x-.012*cw),round(y-(.38-v)*.12*ch)
   return x,y
+ if breed=='lion':
+  gx,gy=(.14,.15) if region==0 else ((.055,.13) if region==3 and u>.78 else (0,0))
+  return round(x-(.5-u)*gx*cw),round(y-(v-.5)*gy*ch)
  if region==2: return x,y
  gx,gy={0:(.030,.032),3:(.018,.055)}.get(region,(.018,.024))
  sx=x-(.5-u)*gx*cw

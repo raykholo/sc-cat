@@ -10,7 +10,8 @@ from pathlib import Path
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--chonk', type=float, choices=(0, .3, 1), default=.3)
-parser.add_argument("--breed", choices=("house","persian","scottish-fold"), default="house")
+parser.add_argument("--breed", choices=("house","persian","scottish-fold","lion","tiger"), default="house")
+parser.add_argument('--size', type=float, default=1.0)
 args = parser.parse_args()
 chonk = args.chonk
 # Chonk only changes samples inside the fixed cell, never placement geometry.
@@ -27,7 +28,7 @@ def clamp(x, lo, hi):
 class Placement:
     def __init__(self, fixture):
         self.width, self.height = fixture['view']
-        self.k = clamp(fixture['scale'], .25, 1.5)
+        self.k = clamp(fixture['scale'], .25, 1.5)*args.size
         self.edges = fixture['edges'][:16]
         self.half = 170 * self.k / 2
 
@@ -153,4 +154,6 @@ class Placement:
 
 if __name__ == '__main__':
     for fixture in json.loads((ROOT / 'scripts/placement-fixtures.json').read_text()):
-        Placement(fixture).run(fixture['name'])
+        for setting in (.25, .66, 1.5):
+            case = dict(fixture, scale=setting)
+            Placement(case).run(f"{fixture['name']} size={setting}x{args.size}")
