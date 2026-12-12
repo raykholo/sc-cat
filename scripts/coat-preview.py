@@ -7,6 +7,8 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 DEFAULT=check.load(ROOT/'coats/default.json')
+body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
+head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
 KEYS=['fur','stripes','belly','paws','blaze','eyes','tail_tip','ear_inner']
 def rgb(s): return [int(s[i:i+2],16)/255 for i in (1,3,5)]
 def coat(c,m,file):
@@ -23,30 +25,33 @@ def coat(c,m,file):
    d=abs(local[0]-mark['at'][0]) if mark['shape']=='band' else math.dist(local,mark['at'])
    t=max(0,min(1,(d-mark['size']*.4)/(mark['size']*.1))); weight=1-t*t*(3-2*t)
    target=[a*(1-weight)+b*weight for a,b in zip(target,rgb(mark['colour']))]
- if file.get('breed')=='lion' and region==0 and part<=5:
-  if local[0]>.62 or local[1]<.24 or local[1]>.78: target=rgb(file['tail_tip'])
+ def smooth(a,b,x):
+  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  if file.get('breed')=='tiger' and part in (1,2,7):
-  if abs((local[0]*5+local[1]**2*.65)%1-.5)<.16: target=rgb(file['stripes'])
+  phase=local[0]*6+math.sin(local[1]*math.pi)*.32
+  width=(.085 if region==1 else .045)*(1-.65*local[1])
+  stripe=1-smooth(width,width+.018,abs(phase%1-.5))
+  target=[a*(1-stripe)+b*stripe for a,b in zip(rgb(file['fur']),rgb(file['stripes']))]
  weights=[.2126,.7152,.0722]; shade=sum(a/255*b for a,b in zip(c,weights))/max(sum(a*b for a,b in zip(base,weights)),.001)
  if file['stripes'] is None and (part<=5 or part==7):
   return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
  return bytes([round(max(.008,min(.98,(a*.88+.025)*shade))*255) for a in target]+[c[3]])
-def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1):
+def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  if amount==0 and size==0: amount=.3
  amount=max(0,min(1,amount))
  if amount==.3: return x,y
  original=mask_at(x,y)
  if original[0] and original[1]&3!=1: return x,y
- best=100; body=None
- for j in (-1,0,1):
-  for i in (-1,0,1):
-   m=mask_at(round(x+i*.035*cw),round(y+j*.035*ch))
-   distance=(i*.035)**2+(j*.035)**2
-   if 1<=m[0]<=3 and m[1]&3==1 and distance<best: best=distance; body=m
- if body is None: return x,y
- u,v=body[2]/255,body[3]/255
- sx=round(x-(amount-.3)*(.5-u)*.10*cw)
- sy=round(y-(amount-.3)*v*v*.055*ch)
+ strength=(amount-.3)/(.7 if amount>.3 else .3)
+ x0,y0,x1,y1=bounds
+ if x1<=x0: return x,y
+ center=(x0+x1)*.5
+ sx=(x-center)/(1+strength*.20)+center
+ u=max(0,min(1,(sx-x0)/(x1-x0)))
+ arc=math.sin(u*math.pi)**2
+ sag=strength*min(19,max(0,156-4-y1))
+ bottom=y1+(sag+min(strength,0)*14)*arc
+ sy=y0+(y-y0)*(y1-y0)/max(1,bottom-y0)
  m=mask_at(sx,sy)
  if m[0] and m[1]&3!=1: return x,y
  return sx,sy
@@ -61,23 +66,26 @@ def breed_source(x,y,cw,ch,mask_at,breed):
    if 0<m[0]<=8 and dx*dx+dy*dy<best:
     near=m; offset=(dx,dy); best=dx*dx+dy*dy
  if best==100: return x,y
- region=near[1]&3; u,v=near[2]/255,near[3]/255
+ region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
+ def smooth(a,b,x):
+  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  if breed=='scottish-fold':
-  if region==0 and v<.38: return round(x-.012*cw),round(y-(.38-v)*.12*ch)
+  if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
   return x,y
- if breed=='lion':
-  gx,gy=(.14,.15) if region==0 else ((.055,.13) if region==3 and u>.78 else (0,0))
-  return round(x-(.5-u)*gx*cw),round(y-(v-.5)*gy*ch)
  if region==2: return x,y
- gx,gy={0:(.030,.032),3:(.018,.055)}.get(region,(.018,.024))
- sx=x-(.5-u)*gx*cw
- sy=y-(v-.5)*gy*ch
- if region==0 and v>.55 and u<.5: sx-=(.5-u)*.025*cw
- return round(sx),round(sy)
+ gx,gy=[(.020,.040),(.018,.024),(0,0),(0,.10 if breed=='lion' else .18)][region]
+ taper=1-smooth(.2,.8,fur_outline(u,v,1,.5,.3,.8)) if region==3 else 1
+ sx=x-(.5-u)*gx*cw*taper
+ sy=y-(v-.5)*gy*ch*taper
+ if breed=='lion' and region!=3: return x,y
+ if region==0: sx+=max(0,.5-u)*.16*cw*smooth(.35,.60,v)
+ return sx,sy
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  cw,ch=layout['cell_px']; ox=n%layout['columns']*cw; oy=n//layout['columns']*ch
  def at(data,x,y):
+  if not (0<=x<cw and 0<=y<ch): return bytes(4)
+  x,y=round(x),round(y)
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
@@ -85,10 +93,34 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  for y in range(ch):
   for x in range(cw):
    bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house")
-   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size)
+   sx,sy=chonk_source(round(bx),round(by),cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
    p=(y*cw+x)*4
-   result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
+   if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
+    result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
+   else:
+    fx,fy=sx+bx-round(bx),sy+by-round(by)
+    ix,iy=math.floor(fx),math.floor(fy); dx,dy=fx-ix,fy-iy
+    samples=[(coat(at(atlas,ix+i,iy+j),at(mask,ix+i,iy+j),file),wx*wy) for i,wx in ((0,1-dx),(1,dx)) for j,wy in ((0,1-dy),(1,dy))]
+    alpha=sum(c[3]*weight for c,weight in samples)
+    result[p:p+4]=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
+ if file.get('breed') in ('lion','persian') and not (amount==0 and size==0):
+  x0,y0,x1,y1=head_bounds[n]
+  if x1>x0:
+   lion=file['breed']=='lion'; cx,cy=(x0+x1)*.5-3,(y0+y1)*.5+7
+   rx,ry=(x1-x0)*(.72 if lion else .58),(y1-y0)*(.73 if lion else .80)
+   fur=rgb(file['fur']); brown=[a*.35+b*.65 for a,b in zip(fur,rgb(file['tail_tip'] or file['fur']))]
+   for y in range(ch):
+    for x in range(cw):
+     d=fur_outline(x,y,cx,cy,rx,ry)
+     def smooth(a,b,v):
+      t=max(0,min(1,(v-a)/(b-a))); return t*t*(3-2*t)
+     a=1-smooth(.96,1.02,d); p=(y*cw+x)*4; ca=result[p+3]/255
+     color=[u*.88*(1-smooth(.55,.94,d))+v*smooth(.55,.94,d) for u,v in zip(fur,brown)] if lion else [v*.94 for v in fur]
+     result[p:p+4]=bytes([round(v*255*(1-ca)+result[p+k]*ca) for k,v in enumerate(color)]+[round((ca+a*(1-ca))*255)])
  return result
+
+def fur_outline(x,y,cx,cy,rx,ry):
+ return math.hypot((x-cx)/max(1,rx),(y-cy)/max(1,ry))
 
 def render(file,out,amount=.3):
  w,h,atlas=image.read(ROOT/'src/cat-atlas.png'); mw,mh,mask=image.read(ROOT/'src/cat-mask.png'); assert (mw,mh)==(w,h)

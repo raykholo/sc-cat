@@ -33,3 +33,15 @@ for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
                     '-alpha', 'remove', '-resize', '160%' if breed in ('lion','tiger') else '100%', '-loop', '0',
                     str(ROOT/f"media/{'bigcat' if breed in ('lion','tiger') else 'breed'}-{breed}.gif")], check=True)
     print(f'{breed}: still and animated chonk 0/0.3/1 previews', flush=True)
+
+# Baseline is the last breed implementation, pinned for reproducible review.
+# Each sheet has the original five poses on the left and the revised poses on the right.
+review = ROOT/'media/review'
+review.mkdir(parents=True, exist_ok=True)
+for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
+    before = scratch/f'{breed}-before.png'
+    before.write_bytes(subprocess.check_output(
+        ['git', 'show', f'e7da735:docs/img/{breed}.png'], cwd=ROOT))
+    subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
+                    '+append', '-background', '#eef1f4', '-alpha', 'remove',
+                    str(review/f'{breed}-before-after.png')], check=True)
