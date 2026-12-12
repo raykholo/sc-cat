@@ -11,6 +11,13 @@ p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
 
 class ChonkTests(unittest.TestCase):
+    def test_lean_keeps_leg_join_heights(self):
+        for bounds in p.body_bounds:
+            for amount in (0, .15):
+                for x in range(256):
+                    for y in (bounds[1], bounds[3], 100, 140, 156):
+                        self.assertAlmostEqual(p.chonk_source(x,y,255,165,None,amount,1,bounds)[1],y)
+
     def test_anchors_and_continuity_in_every_cell(self):
         for bounds in p.body_bounds:
             for amount in (0, .15, .3, .65, 1):

@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'e9b9329b1251534fa6b7323bbf14c2ae5139cf93beac9b2ad3c4234502dfbbc4'
+COAT_WGSL_SHA256 = 'aaf2077af8fc8ca09ee6bfa68a1109a6f2668b7b8ad5081f00b318bece4d5bd8'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -30,7 +30,7 @@ def coat(c,m,file):
  def smooth(a,b,x):
   t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  if file.get('breed')=='tiger' and part in (1,2,7):
-  phase=local[0]*6+math.sin(local[1]*math.pi)*.32
+  phase=local[0]*6+math.sin(local[1]*3.14159)*.32
   width=(.085 if region==1 else .045)*(1-.65*local[1])
   stripe=1-smooth(width,width+.018,abs(phase%1-.5))
   target=[a*(1-stripe)+b*stripe for a,b in zip(rgb(file['fur']),rgb(file['stripes']))]
@@ -50,8 +50,8 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  sx=(x-center)/(1+strength*.20*math.sin(x/cw*math.pi))+center
  u=max(0,min(1,(sx-x0)/(x1-x0)))
  arc=math.sin(u*math.pi)**2
- sag=strength*min(19,max(0,156-4-y1))
- bottom=y1+(sag+min(strength,0)*14)*arc
+ sag=max(strength,0)*min(19,max(0,156-4-y1))
+ bottom=y1+sag*arc
  sy=y0+(y-y0)*(y1-y0)/max(1,bottom-y0) if y<bottom else y1+(y-bottom)*(156-y1)/max(1,156-bottom)
  return sx,sy
 
@@ -103,19 +103,20 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  for y in range(ch):
   for x in range(cw):
    bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house",tail_box)
-   sx,sy=chonk_source(round(bx),round(by),cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
+   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
    p=(y*cw+x)*4
    if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
    else:
-    fx,fy=sx+bx-round(bx),sy+by-round(by)
+    fx,fy=sx,sy
     ix,iy=math.floor(fx),math.floor(fy); dx,dy=fx-ix,fy-iy
-    samples=[(coat(at(atlas,ix+i,iy+j),at(mask,ix+i,iy+j),file),wx*wy) for i,wx in ((0,1-dx),(1,dx)) for j,wy in ((0,1-dy),(1,dy))]
+    samples=[(at(atlas,ix+i,iy+j),wx*wy) for i,wx in ((0,1-dx),(1,dx)) for j,wy in ((0,1-dy),(1,dy))]
     alpha=sum(c[3]*weight for c,weight in samples)
-    result[p:p+4]=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
+    filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
+    result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
    tail=at(mask,sx,sy)
    if tail[0] and tail[1]&3==3 and not (amount==0 and size==0) and (file.get('breed')=='persian' or file.get('breed')=='lion' and tail[2]>210):
-    result[p:p+3]=bytes(round(v*(.45 if math.hypot(bx-x,by-y)>2 else .9)*255) for v in rgb(file['tail_tip'] if file.get('breed')=='lion' else file['fur']))
+    result[p:p+3]=bytes(round(v*(.45 if math.hypot(sx-x,sy-y)>2 else .9)*255) for v in rgb(file['tail_tip'] if file.get('breed')=='lion' else file['fur']))
  if file.get('breed') in ('lion','persian') and not (amount==0 and size==0):
   x0,y0,x1,y1=head_bounds[n]
   if x1>x0:

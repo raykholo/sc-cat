@@ -60,9 +60,8 @@ fn chonk_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
     // Zero displacement at the back; a smooth belly arc joins chest and hips.
     let arc = sin(u*3.14159265);
     let base = min(box.w,GROUND*1.5-1.);
-    let sag = strength*min(19.,max(0.,GROUND*1.5-4.-base));
-    let lean = min(strength,0.)*14.;
-    let bottom = base+(sag+lean)*arc*arc;
+    let sag = max(strength,0.)*min(19.,max(0.,GROUND*1.5-4.-base));
+    let bottom = base+sag*arc*arc;
     let py = fuv.y*CELL.y;
     let y = select(base+(py-bottom)*(GROUND*1.5-base)/max(1.,GROUND*1.5-bottom),box.y+(py-box.y)*(base-box.y)/max(1.,bottom-box.y),py < bottom);
     let source = vec2<f32>(x,y)/CELL;
