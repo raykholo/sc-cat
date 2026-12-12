@@ -6,6 +6,7 @@ attributes, external calls, and types are excluded, even when locally declared.
 Every invocation verifies the complete token stream after emitting it.
 """
 import itertools
+from collections import Counter
 import re
 import sys
 from pathlib import Path
@@ -80,7 +81,7 @@ def minify(source):
         if value.startswith(('sc_', 'Sc')) or (i and values[i-1] == '@'):
             protected.add(value)
         # External functions/types and vector member selectors stay untouched.
-        if i+1 < len(values) and values[i+1] in ('(', '<') and value not in functions | structures:
+        if i+1 < len(values) and ((values[i+1] == '(' and value not in functions | structures) or (values[i+1] == '<' and value not in declared)):
             protected.add(value)
         if i and values[i-1] == '.' and re.fullmatch(r'[xyzwrgba]{1,4}', value):
             protected.add(value)
@@ -88,7 +89,8 @@ def minify(source):
     names = (''.join(chars) for n in itertools.count(1)
              for chars in itertools.product('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', repeat=n))
     mapping = {}
-    for value in sorted(declared - protected):
+    counts = Counter(values)
+    for value in sorted(declared - protected, key=lambda v: (-counts[v], v)):
         short = next(n for n in names if n not in occupied)
         occupied.add(short)
         mapping[value] = short

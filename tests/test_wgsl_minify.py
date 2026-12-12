@@ -42,6 +42,11 @@ class MinifierTests(unittest.TestCase):
         self.assertNotIn('custom_field', ids)
         self.assertNotIn('custom_value', ids)
 
+    def test_comparison_does_not_protect_local(self):
+        out = m.minify('fn helper(long_counter: f32) -> bool { return long_counter < 2.0; }')
+        self.assertNotIn('long_counter', out)
+        self.assertIn('<2.0', out)
+
     def test_reject_unterminated_comment(self):
         with self.assertRaises(ValueError):
             m.lex('/*')

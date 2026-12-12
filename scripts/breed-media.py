@@ -41,7 +41,7 @@ review.mkdir(parents=True, exist_ok=True)
 for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
     before = scratch/f'{breed}-before.png'
     before.write_bytes(subprocess.check_output(
-        ['git', 'show', f'3955d30:docs/img/{breed}.png'], cwd=ROOT))
+        ['git', 'show', f'e7da735:docs/img/{breed}.png'], cwd=ROOT))
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)
