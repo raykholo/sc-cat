@@ -1,4 +1,0 @@
-Add coat preference capture scenes
-
-Capture default, tabby, tuxedo and calico coats in twelve-second GIF scenes.
-Assert preference round-trips and restore the original coat even on failure.
