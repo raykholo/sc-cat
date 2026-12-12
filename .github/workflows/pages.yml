@@ -235,6 +235,8 @@ jobs:
       # Interactive overlay GIFs and menu checks run in EN only, in the startup bowl.
       - name: SolidCat loads, with the cat tree, theme, and interactive cat (overlay EN only)
         if: steps.release.outputs.skip != 'true'
+        # A hung browser once held a run here for over two hours; the checks take minutes.
+        timeout-minutes: 30
         working-directory: site-repo/site/tests
         run: |
           npm ci
