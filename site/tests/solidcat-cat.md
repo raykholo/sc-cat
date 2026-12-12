@@ -65,3 +65,19 @@ This lane has no built app, installed Playwright dependency, or Chromium, and
 network use is prohibited. Thus the proposed SwiftShader WebGPU flags and live
 recordings still require the Pages CI browser run; syntax checks alone do not
 establish GPU support or visual equivalence with the README.
+
+The morphology scenes add eight-second GIFs named
+`solidcat-app-chonk-{lean,default,max}.gif`,
+`solidcat-app-breed-{persian,scottish-fold}.gif`, and
+`solidcat-app-bigcat-{lion,tiger}.gif`. They use the coat scenes' still
+pointer so walking and sitting remain natural behaviors for visual review.
+Missing morphology preferences or bundled coats produce a logged skip and a
+manifest entry. Each scene restores its preferences, including after a skip.
+
+`chonk-strip.png` stacks lean, default, and maximum chonk from left to right,
+using the first frame captured at or after four seconds in each scene.
+The manifest records `stripFrameMs` so capture latency is visible; these are
+live app frames rather than synchronized shader snapshots.
+The strip skips when any of its three frames is unavailable.
+List the new captures without opening a browser with
+`node site/tests/solidcat-scenes.mjs --list`.

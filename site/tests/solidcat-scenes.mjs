@@ -21,6 +21,22 @@ async function encode(args) {
   });
 }
 
+export const MORPH_SCENES = [
+  ['chonk-lean', 8, 'morph', 'default', 0],
+  ['chonk-default', 8, 'morph', 'default', 0.3],
+  ['chonk-max', 8, 'morph', 'default', 1],
+  ['breed-persian', 8, 'morph', 'persian', 0.3],
+  ['breed-scottish-fold', 8, 'morph', 'scottish-fold', 0.3],
+  ['bigcat-lion', 8, 'morph', 'lion', 0.3],
+  ['bigcat-tiger', 8, 'morph', 'tiger', 0.3],
+];
+
+// Importable without launching the browser; useful before the owner runs CI.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+    && process.argv.includes('--list')) {
+  console.log(MORPH_SCENES.map(([name]) => name).concat('chonk-strip.png').join('\n'));
+}
+
 export async function appScenes({ page, call, directory, catLines }) {
   const evidence = {
     flags: WEBGPU_ARGS, fps: 12, scenes: [],
@@ -90,7 +106,9 @@ export async function appScenes({ page, call, directory, catLines }) {
       await call('ui.prefs', { cat_coat: savedPrefs.cat_coat, cat_coat_json: savedPrefs.cat_coat_json });
       await call('ui.key', { key: 'Escape' });
     }
-    for (const [name, seconds, distance] of [
+    const stripFrames = [];
+    for (const [name, seconds, distance, preset, chonk] of [
+      ...MORPH_SCENES,
       ['agent-cat', 12, 'agent'], ['agent-chase', 12, 'agent'],
       ['yarn', 12, 'yarn'],
       ['coat-default', 12, 'coat'], ['coat-tabby', 12, 'coat'],
@@ -119,7 +137,8 @@ export async function appScenes({ page, call, directory, catLines }) {
       // Roaming and the save nudge are judged over the whole view.
       const roam = distance === 'path';
       const nudge = distance === 'nudge';
-      const coat = distance === 'coat' ? name.slice('coat-'.length) : null;
+      const morph = distance === 'morph';
+      const coat = morph ? preset : distance === 'coat' ? name.slice('coat-'.length) : null;
       const agent = distance === 'agent' ? name.slice('agent-'.length) : null;
       const yarn = distance === 'yarn';
       const wholeView = yarn || roam || nudge || coat !== null || agent !== null;
@@ -176,9 +195,23 @@ export async function appScenes({ page, call, directory, catLines }) {
           assert.equal((await call('ui.prefs', {})).cat_agent, agent, `${name}: agent preference must round-trip`);
           await call('ui.agent_cursor', { show: true });
         }
+        if (morph && (!Object.hasOwn(previousPrefs, 'cat_chonk') || !Object.hasOwn(previousPrefs, 'cat_coat'))) {
+          const reason = 'cat_chonk or cat_coat preference unavailable';
+          console.log(`${name}: skipped: ${reason}`);
+          evidence.scenes.push({ name, skipped: reason });
+          continue;
+        }
+        if (morph) await call('ui.prefs', { cat_chonk: chonk });
         if (coat !== null) {
           await call('ui.prefs', { cat_coat: coat });
           const prefs = await call('ui.prefs', {});
+          if (morph && prefs.cat_coat !== coat) {
+            const reason = `bundled coat ${coat} unavailable`;
+            console.log(`${name}: skipped: ${reason}`);
+            evidence.scenes.push({ name, skipped: reason });
+            continue;
+          }
+          if (morph) assert(Math.abs(prefs.cat_chonk - chonk) < 0.00001, `${name}: chonk preference must round-trip`);
           assert.equal(prefs.cat_coat, coat, `${name}: coat preference must round-trip`);
         }
         if (nudge) {
@@ -193,6 +226,8 @@ export async function appScenes({ page, call, directory, catLines }) {
         mkdirSync(frames, { recursive: true });
         const start = Date.now();
         let count = 0;
+        let stripFrame;
+        let stripFrameMs;
         let personMoved = false;
         if (agent !== null) {
           // Start requests without blocking frame capture. Each reply must arrive before
@@ -270,7 +305,15 @@ export async function appScenes({ page, call, directory, catLines }) {
             stops.push({ at: Date.now() - start, pointer: tour[stop] });
             await point(tour[stop]);
           }
+          const frameMs = Date.now() - start;
           await page.screenshot({ path: resolve(frames, `${String(count).padStart(5, '0')}.png`), clip });
+          // Compare the first captured frame at the same four-second scene time.
+          // Natural simulation timing varies with screenshot latency; no shader state is injected.
+          if (name.startsWith('chonk-') && !stripFrame && frameMs >= 4000) {
+            stripFrame = resolve(frames, `${String(count).padStart(5, '0')}.png`);
+            stripFrameMs = frameMs;
+            stripFrames.push(stripFrame);
+          }
           count++;
           await page.waitForTimeout(Math.max(0, start + count * 1000 / 12 - Date.now()));
         }
@@ -313,7 +356,7 @@ export async function appScenes({ page, call, directory, catLines }) {
         }
         const logs = catLines.slice(lineStart);
         const record = { name, requestedSeconds: seconds, elapsedMs, frames: count, pointer, clip, stops, commands, yarnEvents,
-          actualFps: count * 1000 / elapsedMs, console: logs };
+          stripFrameMs, actualFps: count * 1000 / elapsedMs, console: logs };
         evidence.scenes.push(record);
         const reference = resolve(media, `${name}.gif`);
         // Whole-view scenes have no README reference: keep the view's shape at 960 wide.
@@ -342,12 +385,22 @@ export async function appScenes({ page, call, directory, catLines }) {
               `${name}: restore agent preference`);
           }
         }
-        if (coat !== null && previousPrefs) {
+        if (morph && previousPrefs && Object.hasOwn(previousPrefs, 'cat_chonk')) {
+          await call('ui.prefs', { cat_chonk: previousPrefs.cat_chonk });
+        }
+        if (coat !== null && previousPrefs && Object.hasOwn(previousPrefs, 'cat_coat')) {
           await call('ui.prefs', { cat_coat: previousPrefs.cat_coat });
           const restored = await call('ui.prefs', {});
           assert.equal(restored.cat_coat, previousPrefs.cat_coat, `${name}: restore coat preference`);
         }
       }
+    }
+    if (stripFrames.length === 3) {
+      await encode([...stripFrames.flatMap(path => ['-i', path]),
+        '-filter_complex', '[0:v][1:v][2:v]hstack=inputs=3',
+        '-frames:v', '1', resolve(directory, 'chonk-strip.png')]);
+    } else {
+      console.log('chonk-strip.png: skipped: three chonk frames unavailable');
     }
   } finally {
     writeFileSync(resolve(directory, 'solidcat-app-scenes.json'), JSON.stringify(evidence, null, 2));
