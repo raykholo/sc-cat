@@ -35,6 +35,7 @@ python3 scripts/shader-size.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 python3 tests/test_wgsl_minify.py
+python3 tests/test_chonk.py
 for breed in house persian scottish-fold lion tiger; do
 size=1
 [[ "$breed" = lion || "$breed" = tiger ]] && size=1.6
