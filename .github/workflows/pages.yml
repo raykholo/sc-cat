@@ -208,7 +208,7 @@ jobs:
           echo "features: $features"
           # The build peaks at about 15 GB on a 15 GB runner. Uncapped, the runner's own agent was swapped out and
           # GitHub lost it (three times). In a capped scope the build swaps instead and the agent keeps its memory.
-          sudo env PATH="$PATH" HOME="$HOME" CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS" BINARYEN_CORES="$BINARYEN_CORES" \
+          sudo -E env PATH="$PATH" HOME="$HOME" \
             systemd-run --scope --quiet -p MemoryHigh=11G -p MemoryMax=13G -- \
             setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- \
             nice -n 5 /usr/bin/time -v trunk --config Trunk.solidcat.toml build --release --no-default-features --features "$features" --dist ../../dist/web --public-url ./
