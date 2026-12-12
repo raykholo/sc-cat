@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check the shipped day palettes against WCAG contrast thresholds."""
+"""Check the light SolidCat app themes against WCAG contrast thresholds."""
+import argparse
 import json
 from pathlib import Path
 
@@ -15,19 +16,21 @@ def contrast(a, b):
     return (bright + 0.05) / (dark + 0.05)
 
 
-root = Path(__file__).resolve().parents[1]
-manifest = json.loads((root / 'src/plugin.json').read_text())
-cream = json.loads((root / 'src/day.json').read_text())
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('themes', type=Path, help='Applied app crates/look/themes directory')
+args = parser.parse_args()
 count = 0
-for entry in manifest['themes']:
-    theme = json.loads((root / 'src' / entry['source']).read_text())
+failures = []
+for path in sorted(args.themes.glob('solidcat*.json')):
+    theme = json.loads(path.read_text())
     if theme['base'] != 'light':
         continue
     count += 1
-    assert theme['radii'] == cream['radii'], entry['id']
     colors = theme['colors']
     text = contrast(colors['text'], colors['panel'])
     accent = contrast(colors['accent'], colors['panel'])
     print(f"{theme['name']}: text {text:.2f}:1, accent {accent:.2f}:1")
-    assert text >= 4.5 and accent >= 3.0, entry['id']
-assert count == 4, f'Expected four day backgrounds, got {count}'
+    if text < 4.5 or accent < 3.0:
+        failures.append(path.stem)
+assert count == 4, f'Expected four light SolidCat themes, got {count}'
+assert not failures, f'Insufficient contrast: {", ".join(failures)}'

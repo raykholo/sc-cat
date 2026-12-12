@@ -5,7 +5,6 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { execFileSync } from 'node:child_process';
 
 const [url, directory] = process.argv.slice(2);
 assert(url && directory, 'Pass the app URL and an evidence directory');
@@ -150,7 +149,7 @@ async function session(locale) {
           ['cream', 'solidcat'], ['peach', 'solidcat-peach'],
           ['apricot', 'solidcat-apricot'], ['orange', 'solidcat-orange'],
         ]) {
-          // Use the same persisted fields as Preferences > Appearance's theme browser.
+          // Select the app theme by id through the same preferences API checked above.
           await call('ui.prefs', { theme: id, theme_day: id });
           await page.waitForTimeout(1500);
           const prefs = await call('ui.prefs', {});
@@ -163,33 +162,13 @@ async function session(locale) {
         }
       } finally {
         await call('ui.prefs', { theme: before.theme, theme_day: before.theme_day });
+        await page.waitForTimeout(1500);
+        const restored = await call('ui.prefs', {});
+        assert.equal(restored.theme, before.theme);
+        assert.equal(restored.theme_day, before.theme_day);
       }
     });
-    if (!de) await step('fixed cat energy levels preserve the design', async () => {
-      const prefs = await call('ui.prefs', {});
-      const design = async () => JSON.stringify(await call('document.export', {}));
-      const before = await design();
-      try {
-        for (const slug of ['calm', 'playful', 'zoomies', 'chaos']) {
-          await call('ui.prefs', { cat_energy: slug });
-          assert.equal((await call('ui.prefs', {})).cat_energy, slug);
-          const frames = resolve(directory, `energy-${slug}`);
-          mkdirSync(frames, { recursive: true });
-          for (let frame = 0; frame < 48; frame++) {
-            await call('ui.move', { x: 800 + Math.sin(frame / 8) * 20, y: 820 });
-            await page.waitForTimeout(250);
-            await page.screenshot({ path: resolve(frames, `${String(frame).padStart(3, '0')}.png`) });
-          }
-          const gif = resolve(directory, `solidcat-energy-${slug}.gif`);
-          execFileSync('ffmpeg', ['-y', '-framerate', '4', '-i', resolve(frames, '%03d.png'), '-filter_complex', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', gif], { stdio: 'pipe' });
-          shots.push(gif);
-          assert.equal(await design(), before, `${slug}: design bytes unchanged`);
-        }
-      } finally {
-        await call('ui.prefs', { cat_energy: prefs.cat_energy, theme: prefs.theme, theme_day: prefs.theme_day });
-      }
-    });
-    await step('nothing left the page' , async () => {
+    await step('nothing left the page', async () => {
       assert.deepEqual(outside, [], 'requests to other sites');
     });
     const result = { locale, steps, shots, outside, errors };

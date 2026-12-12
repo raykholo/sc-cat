@@ -59,9 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check Oxford commas throughout the site repository
-        run: |
-          python3 scripts/oxford-check.py
-          python3 scripts/day-contrast.py
+        run: python3 scripts/oxford-check.py
       - name: Find the latest SolidCraft release and the live site's
         id: release
         env:
@@ -148,6 +146,13 @@ jobs:
           fi
           echo "tag=$built_tag" >> "$GITHUB_OUTPUT"
           echo "fallback=$fallback" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.release.outputs.skip != 'true'
+        with:
+          path: site-repo
+      - name: Check light SolidCat theme contrast
+        if: steps.release.outputs.skip != 'true'
+        run: python3 site-repo/scripts/day-contrast.py crates/look/themes
       - name: Check Oxford commas in the applied app
         if: steps.release.outputs.skip != 'true'
         env:
@@ -210,10 +215,6 @@ jobs:
       - name: Record the SolidCraft release
         if: steps.release.outputs.skip != 'true'
         run: printf '%s' "${{ steps.apply.outputs.tag }}" > dist/web/solidcat-release.txt
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.release.outputs.skip != 'true'
-        with:
-          path: site-repo
       - name: SolidCat's own title and link preview
         if: steps.release.outputs.skip != 'true'
         run: |
