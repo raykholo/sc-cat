@@ -19,3 +19,23 @@ The CPU mirror is `chonk_source()` in `scripts/coat-preview.py`; pass a third
 argument (0–1) to select chonk. `scripts/chonk-media.py` checks every default
 atlas cell at 0.3 and with old-host settings, then produces CPU preview GIFs
 for walk, sit, and loaf. These previews do not replace host GPU harness checks.
+
+Breed shape sampling precedes chonk sampling and uses the same region-local
+mask coordinates in every animation. Slot 15.y selects house (0), Persian (1),
+or Scottish Fold (2). The old-host sentinel forces house shape. House returns
+the input UV without arithmetic. Persian extends the silhouette with a narrow,
+continuous fur fringe on the body, ruff, and tail, and shortens the lower muzzle.
+Scottish Fold compresses the upper head toward the ear bases and shifts the
+ears forward. Neither warp changes the cell dimensions or ground anchors.
+Slot 15.z is applied by the host as a size multiplier.
+
+Run `scripts/breed-media.py` to regenerate the breed stills and GIFs. The GIFs
+show walk, sit, and loaf at chonk 0, 0.3, and 1. The placement mirrors accept
+`--breed`; all breeds share the same placement geometry because their shape
+changes stay inside the cell.
+
+House identity was checked against chonk commit `1daa394`: 1,262,250 pixels
+across walk, sit, nap, look_up, and loaf at all three chonk values, with both
+omitted and explicit house breed, had zero differences. The build also checks
+all atlas cells against direct atlas reads at default chonk and old-host settings.
+These CPU checks do not replace host GPU rendering checks.

@@ -27,7 +27,7 @@ def validate(v,s,p='coat'):
   for i,x in enumerate(v): validate(x,s['items'],f'{p}[{i}]')
  if p.endswith('.name') and not v.isprintable(): fail('use printable text')
  if t=='string' and 'pattern' in s and not re.fullmatch(s['pattern'],v): fail('use printable text' if p.endswith('name') else 'use a colour like "#a85a1c"')
- if t=='number' and not s.get('minimum',-math.inf)<=v<=s.get('maximum',math.inf): fail('value outside allowed range')
+ if t=='number' and not s.get('minimum',-math.inf)<=v<=s.get('maximum',math.inf): fail('choose a value from '+str(s.get('minimum'))+' to '+str(s.get('maximum')))
 def load(path):
  data=Path(path).read_bytes()
  if len(data)>8192: raise ValueError('coat: file must be at most 8 KiB')

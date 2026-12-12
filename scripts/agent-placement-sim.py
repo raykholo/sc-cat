@@ -8,9 +8,11 @@ from pathlib import Path
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--chonk', type=float, choices=(0, .3, 1), default=.3)
-chonk = parser.parse_args().chonk
+parser.add_argument("--breed", choices=("house","persian","scottish-fold"), default="house")
+args = parser.parse_args()
+chonk = args.chonk
 # Chonk only changes samples inside the fixed cell, never placement geometry.
-print(f'placement chonk={chonk}: fixed cell and ground anchors')
+print(f'placement breed={args.breed} chonk={chonk}: fixed cell and ground anchors')
 
 ROOT = Path(__file__).resolve().parent.parent
 layout = json.loads((ROOT / 'art/atlas-layout.json').read_text())

@@ -35,7 +35,7 @@ fn coat(c: vec4<f32>, cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
     }
     return vec4<f32>(rgb,c.a);
 }
-// Slot 15.y/z are reserved for breed and size; z also distinguishes old hosts.
+// Slot 15.z distinguishes old hosts.
 fn chonk_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     let settings = sc_palette(15u);
     var amount = clamp(settings.x, 0.0, 1.0);
@@ -66,7 +66,49 @@ fn chonk_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     if sampled.x != 0u && (sampled.y & 3u) != 1u { return uv; }
     return source;
 }
+// Breed warps run before chonk; breed zero takes the exact original path.
+fn breed_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
+    let settings = sc_palette(15u);
+    if settings.x == 0.0 && settings.z == 0.0 { return uv; }
+    let breed = settings.y;
+    if breed != 1.0 && breed != 2.0 { return uv; }
+    let original = sc_mask_load(cell_rect,uv);
+    var near = original;
+    var offset = vec2<f32>(0.0);
+    var best = 100.0;
+    // Include the outline and a narrow fringe outside it.
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let d = vec2<f32>(f32(i)*0.024,f32(j)*0.036);
+            let m = sc_mask_load(cell_rect,uv+d);
+            if m.x > 0u && m.x <= 8u && dot(d,d) < best {
+                near = m; offset = d; best = dot(d,d);
+            }
+        }
+    }
+    if best == 100.0 { return uv; }
+    let region = near.y & 3u;
+    let local = vec2<f32>(near.zw)/255.0;
+    if breed == 2.0 {
+        // Compress the upper head into a forward, downward ear fold.
+        if region == 0u && local.y < 0.38 {
+            return uv + vec2<f32>(-0.012, -(0.38-local.y)*0.12);
+        }
+        return uv;
+    }
+    if region == 2u { return uv; }
+    // Expand the whole sampled region, including its outline, continuously.
+    var growth = vec2<f32>(0.018,0.024);
+    if region == 0u { growth = vec2<f32>(0.030,0.032); }
+    if region == 3u { growth = vec2<f32>(0.018,0.055); }
+    var source = uv-vec2<f32>(0.5-local.x,local.y-0.5)*growth;
+    // Shorten the lower face, while the larger cheek shape supplies the ruff.
+    if region == 0u && local.y > 0.55 && local.x < 0.5 {
+        source.x -= (0.5-local.x)*0.025;
+    }
+    return source;
+}
 fn coat_sample(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
-    let source = chonk_uv(cell_rect,uv);
+    let source = chonk_uv(cell_rect,breed_uv(cell_rect,uv));
     return coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
 }

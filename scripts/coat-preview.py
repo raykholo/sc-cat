@@ -47,6 +47,27 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1):
  if m[0] and m[1]&3!=1: return x,y
  return sx,sy
 
+def breed_source(x,y,cw,ch,mask_at,breed):
+ if breed not in ('persian','scottish-fold'): return x,y
+ original=mask_at(x,y); near=original; offset=(0,0); best=100
+ for j in (-1,0,1):
+  for i in (-1,0,1):
+   dx,dy=i*.024,j*.036
+   m=mask_at(round(x+dx*cw),round(y+dy*ch))
+   if 0<m[0]<=8 and dx*dx+dy*dy<best:
+    near=m; offset=(dx,dy); best=dx*dx+dy*dy
+ if best==100: return x,y
+ region=near[1]&3; u,v=near[2]/255,near[3]/255
+ if breed=='scottish-fold':
+  if region==0 and v<.38: return round(x-.012*cw),round(y-(.38-v)*.12*ch)
+  return x,y
+ if region==2: return x,y
+ gx,gy={0:(.030,.032),3:(.018,.055)}.get(region,(.018,.024))
+ sx=x-(.5-u)*gx*cw
+ sy=y-(v-.5)*gy*ch
+ if region==0 and v>.55 and u<.5: sx-=(.5-u)*.025*cw
+ return round(sx),round(sy)
+
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  cw,ch=layout['cell_px']; ox=n%layout['columns']*cw; oy=n//layout['columns']*ch
  def at(data,x,y):
@@ -56,7 +77,8 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):
-   sx,sy=chonk_source(x,y,cw,ch,lambda a,b:at(mask,a,b),amount,size)
+   bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house")
+   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size)
    p=(y*cw+x)*4
    result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
  return result
