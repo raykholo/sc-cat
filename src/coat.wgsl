@@ -28,13 +28,16 @@ fn coat(c: vec4<f32>, cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
     }
     let breed_settings = sc_palette(15u);
     if breed_settings.z > 0.0 && breed_settings.y == 3.0 && m.y == 0u && m.x <= 5u {
-        // Leave the central face light within the darker mane.
-        if local.x > 0.62 || local.y < 0.24 || local.y > 0.78 { paint = vec4<f32>(sc_palette(6u).rgb,1.0); }
+        // A warm ruff at the back and below the cheeks; keep the face clear.
+        let ruff = smoothstep(0.48,0.72,local.x) * smoothstep(0.20,0.36,local.y);
+        paint = vec4<f32>(mix(paint.rgb, mix(sc_palette(0u).rgb,sc_palette(6u).rgb,0.55),ruff),1.0);
     }
     if breed_settings.z > 0.0 && breed_settings.y == 4.0 && (m.x == 1u || m.x == 2u || m.x == 7u) {
-        // Wide, curved bands extend the atlas stripes across head, legs, and tail.
-        let wave = abs(fract(local.x*5.0+local.y*local.y*0.65)-0.5);
-        if wave < 0.16 { paint = sc_palette(1u); }
+        // Taper towards the belly; narrower bands on the face and legs.
+        let phase = local.x*6.0 + sin(local.y*3.14159)*0.32;
+        let width = select(0.045,0.085,m.y == 1u) * (1.0-0.65*local.y);
+        let stripe = 1.0-smoothstep(width,width+0.018,abs(fract(phase)-0.5));
+        paint = vec4<f32>(mix(sc_palette(0u).rgb,sc_palette(1u).rgb,stripe),1.0);
     }
     let weights = vec3<f32>(0.2126,0.7152,0.0722);
     let shade = dot(c.rgb,weights)/max(dot(base,weights),0.001);
@@ -98,20 +101,22 @@ fn breed_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     }
     if best == 100.0 { return uv; }
     let region = near.y & 3u;
-    let local = vec2<f32>(near.zw)/255.0;
+    let local = vec2<f32>(near.zw)/255.0 + vec2<f32>(offset.x/0.24,-offset.y/0.32);
     if breed == 2.0 {
         // Compress the upper head into a forward, downward ear fold.
-        if region == 0u && local.y < 0.38 {
-            return uv + vec2<f32>(-0.012, -(0.38-local.y)*0.12);
+        if region == 0u && local.y < 0.46 {
+            return uv + vec2<f32>(0.0, -0.11*(1.0-smoothstep(0.0,0.46,local.y)));
         }
         return uv;
     }
     if breed == 3.0 {
         // A broad head/neck ruff and a bulb at the tail tip; legs stay anchored.
         var growth = vec2<f32>(0.0);
-        if region == 0u { growth = vec2<f32>(0.14,0.15); }
-        if region == 3u && local.x > 0.78 { growth = vec2<f32>(0.055,0.13); }
-        return uv-vec2<f32>(0.5-local.x,local.y-0.5)*growth;
+        if region == 0u { growth = vec2<f32>(0.055,0.060); }
+        if region == 3u && local.x > 0.78 { growth = vec2<f32>(0.025,0.065); }
+        var source = uv-vec2<f32>(0.5-local.x,local.y-0.5)*growth;
+        if region == 0u { source.y -= 0.075*(1.0-smoothstep(0.0,0.38,local.y)); }
+        return source;
     }
     if region == 2u { return uv; }
     // Expand the whole sampled region, including its outline, continuously.
@@ -120,8 +125,8 @@ fn breed_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
     if region == 3u { growth = vec2<f32>(0.018,0.055); }
     var source = uv-vec2<f32>(0.5-local.x,local.y-0.5)*growth;
     // Shorten the lower face, while the larger cheek shape supplies the ruff.
-    if region == 0u && local.y > 0.55 && local.x < 0.5 {
-        source.x -= (0.5-local.x)*0.025;
+    if region == 0u && local.x < 0.5 {
+        source.x += (0.5-local.x)*0.070*smoothstep(0.4,0.65,local.y);
     }
     return source;
 }

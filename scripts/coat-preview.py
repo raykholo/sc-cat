@@ -23,10 +23,17 @@ def coat(c,m,file):
    d=abs(local[0]-mark['at'][0]) if mark['shape']=='band' else math.dist(local,mark['at'])
    t=max(0,min(1,(d-mark['size']*.4)/(mark['size']*.1))); weight=1-t*t*(3-2*t)
    target=[a*(1-weight)+b*weight for a,b in zip(target,rgb(mark['colour']))]
+ def smooth(a,b,x):
+  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  if file.get('breed')=='lion' and region==0 and part<=5:
-  if local[0]>.62 or local[1]<.24 or local[1]>.78: target=rgb(file['tail_tip'])
+  ruff=smooth(.48,.72,local[0])*smooth(.20,.36,local[1])
+  mane=[a*.45+b*.55 for a,b in zip(rgb(file['fur']),rgb(file['tail_tip']))]
+  target=[a*(1-ruff)+b*ruff for a,b in zip(target,mane)]
  if file.get('breed')=='tiger' and part in (1,2,7):
-  if abs((local[0]*5+local[1]**2*.65)%1-.5)<.16: target=rgb(file['stripes'])
+  phase=local[0]*6+math.sin(local[1]*math.pi)*.32
+  width=(.085 if region==1 else .045)*(1-.65*local[1])
+  stripe=1-smooth(width,width+.018,abs(phase%1-.5))
+  target=[a*(1-stripe)+b*stripe for a,b in zip(rgb(file['fur']),rgb(file['stripes']))]
  weights=[.2126,.7152,.0722]; shade=sum(a/255*b for a,b in zip(c,weights))/max(sum(a*b for a,b in zip(base,weights)),.001)
  if file['stripes'] is None and (part<=5 or part==7):
   return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
@@ -61,33 +68,43 @@ def breed_source(x,y,cw,ch,mask_at,breed):
    if 0<m[0]<=8 and dx*dx+dy*dy<best:
     near=m; offset=(dx,dy); best=dx*dx+dy*dy
  if best==100: return x,y
- region=near[1]&3; u,v=near[2]/255,near[3]/255
+ region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
+ def smooth(a,b,x):
+  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  if breed=='scottish-fold':
-  if region==0 and v<.38: return round(x-.012*cw),round(y-(.38-v)*.12*ch)
+  if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
   return x,y
  if breed=='lion':
-  gx,gy=(.14,.15) if region==0 else ((.055,.13) if region==3 and u>.78 else (0,0))
-  return round(x-(.5-u)*gx*cw),round(y-(v-.5)*gy*ch)
+  gx,gy=(.055,.060) if region==0 else ((.025,.065) if region==3 and u>.78 else (0,0))
+  return x-(.5-u)*gx*cw,y-(v-.5)*gy*ch-(.075*(1-smooth(0,.38,v))*ch if region==0 else 0)
  if region==2: return x,y
  gx,gy={0:(.030,.032),3:(.018,.055)}.get(region,(.018,.024))
  sx=x-(.5-u)*gx*cw
  sy=y-(v-.5)*gy*ch
- if region==0 and v>.55 and u<.5: sx-=(.5-u)*.025*cw
- return round(sx),round(sy)
+ if region==0 and u<.5: sx+=(.5-u)*.070*cw*smooth(.4,.65,v)
+ return sx,sy
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  cw,ch=layout['cell_px']; ox=n%layout['columns']*cw; oy=n//layout['columns']*ch
  def at(data,x,y):
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
+  x,y=round(x),round(y)
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):
    bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house")
-   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size)
+   sx,sy=chonk_source(round(bx),round(by),cw,ch,lambda a,b:at(mask,a,b),amount,size)
    p=(y*cw+x)*4
-   result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
+   if file.get('breed','house')=='house':
+    result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
+   else:
+    fx,fy=sx+bx-round(bx),sy+by-round(by)
+    ix,iy=math.floor(fx),math.floor(fy); dx,dy=fx-ix,fy-iy
+    samples=[(coat(at(atlas,ix+i,iy+j),at(mask,ix+i,iy+j),file),wx*wy) for i,wx in ((0,1-dx),(1,dx)) for j,wy in ((0,1-dy),(1,dy))]
+    alpha=sum(c[3]*weight for c,weight in samples)
+    result[p:p+4]=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
  return result
 
 def render(file,out,amount=.3):
