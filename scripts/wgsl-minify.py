@@ -91,7 +91,7 @@ def minify(source):
     mapping = {}
     counts = Counter(values)
     for value in sorted(declared - protected, key=lambda v: (-counts[v], v)):
-        short = next(n for n in names if n not in occupied)
+        short = next(n for n in names if n not in occupied and not re.fullmatch(r'[xyzwrgba]{2,4}', n))
         occupied.add(short)
         mapping[value] = short
     expected = [(k, mapping.get(v, v) if k == 'id' else v) for k, v in tokens]

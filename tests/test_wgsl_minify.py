@@ -47,6 +47,12 @@ class MinifierTests(unittest.TestCase):
         self.assertNotIn('long_counter', out)
         self.assertIn('<2.0', out)
 
+    def test_member_names_cannot_become_swizzles(self):
+        fields = ','.join(f'field_{i}: f32' for i in range(100))
+        source = 'struct Record {' + fields + '} fn helper() { var record: Record;'
+        source += ''.join(f'record.field_{i}=1.;' for i in range(100)) + '}'
+        self.assertNotRegex(m.minify(source), r'\.[xyzwrgba]{2,4}=')
+
     def test_reject_unterminated_comment(self):
         with self.assertRaises(ValueError):
             m.lex('/*')

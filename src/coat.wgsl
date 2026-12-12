@@ -52,22 +52,20 @@ fn chonk_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
     let packed = CHONK_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4<f32>(f32(packed & 255u),f32((packed>>8u)&255u),f32((packed>>16u)&255u),f32(packed>>24u));
     if box.z <= box.x { return fuv; }
-    let original = sc_mask_load(cell_rect, fuv);
-    if original.x != 0u && (original.y & 3u) != 1u { return fuv; }
     let strength = select((amount-.3)/.3,(amount-.3)/.7,amount > .3);
     let center = (box.x+box.z)*.5;
-    let girth = 1.+strength*.20;
+    let girth = 1.+strength*.20*sin(fuv.x*3.14159265);
     let x = (fuv.x*CELL.x-center)/girth+center;
     let u = clamp((x-box.x)/(box.z-box.x),0.,1.);
     // Zero displacement at the back; a smooth belly arc joins chest and hips.
     let arc = sin(u*3.14159265);
-    let sag = strength*min(19.,max(0.,GROUND*1.5-4.-box.w));
+    let base = min(box.w,GROUND*1.5-1.);
+    let sag = strength*min(19.,max(0.,GROUND*1.5-4.-base));
     let lean = min(strength,0.)*14.;
-    let bottom = box.w+(sag+lean)*arc*arc;
-    let y = box.y+(fuv.y*CELL.y-box.y)*(box.w-box.y)/max(1.,bottom-box.y);
+    let bottom = base+(sag+lean)*arc*arc;
+    let py = fuv.y*CELL.y;
+    let y = select(base+(py-bottom)*(GROUND*1.5-base)/max(1.,GROUND*1.5-bottom),box.y+(py-box.y)*(base-box.y)/max(1.,bottom-box.y),py < bottom);
     let source = vec2<f32>(x,y)/CELL;
-    let sampled = sc_mask_load(cell_rect, source);
-    if sampled.x != 0u && (sampled.y & 3u) != 1u { return fuv; }
     return source;
 }
 // Breed warps run before chonk; breed zero takes the exact original path.
@@ -77,6 +75,21 @@ fn breed_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
     let breed = fs.y;
     if breed != 1. && breed != 2. && breed != 3. { return fuv; }
     let original = sc_mask_load(cell_rect,fuv);
+    // Dilate tail coverage in pixel space, never along mask UVs: those UVs
+    // reverse at curled tips and split a directional warp into separate strokes.
+    if breed != 2. && original.x == 0u {
+        var distance = 9.1; var tail_source = fuv;
+        for (var y = -3; y <= 3; y++) {
+            for (var x = -3; x <= 3; x++) {
+                let d = vec2<f32>(f32(x),f32(y));
+                let m = sc_mask_load(cell_rect,fuv+d/CELL);
+                if dot(d,d) < distance && m.x > 0u && (m.y&3u) == 3u && (breed == 1. || m.z > 210u) {
+                    distance = dot(d,d); tail_source = fuv+d/CELL;
+                }
+            }
+        }
+        if distance < 9.1 { return tail_source; }
+    }
     var near = original;
     var offset = vec2<f32>(0.);
     var best = 100.;
@@ -101,37 +114,34 @@ fn breed_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
         return fuv;
     }
     if region == 2u { return fuv; }
-    let growth = array<vec2<f32>,4>(vec2<f32>(.020,.040),vec2<f32>(.018,.024),vec2<f32>(0.),vec2<f32>(0.,select(.18,.10,breed == 3.)));
-    let taper = select(1.,1.-smoothstep(.2,.8,fur_outline(fl,vec2<f32>(1.,.5),vec2<f32>(.3,.8))),region == 3u);
-    var source = fuv-vec2<f32>(.5-fl.x,fl.y-.5)*growth[region]*taper;
-    if breed == 3. && region != 3u { return fuv; }
-    if region == 0u {
+    if region == 3u { return fuv; }
+    var source = fuv;
+    if region == 0u && breed == 1. {
         // Move the projecting nose back towards the cheeks.
-        source.x += max(0.,.5-fl.x)*.16*smoothstep(.35,.60,fl.y);
+        source.x += max(0.,.5-fl.x)*.28*smoothstep(.35,.60,fl.y);
     }
     return source;
 }
 fn coat_sample(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec4<f32> {
     let source = chonk_uv(cell_rect,breed_uv(cell_rect,fuv));
-    let c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
     let b = sc_palette(15u);
+    var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
+    let tail = sc_mask_load(cell_rect,source);
+    if (tail.y&3u) == 3u && (b.y == 1. || (b.y == 3. && tail.z > 210u)) {
+        c = vec4<f32>(select(sc_palette(0u).rgb,sc_palette(6u).rgb,b.y == 3.)*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);
+    }
     if b.z == 0. || (b.y != 1. && b.y != 3.) { return c; }
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
     let p = HEAD_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4<f32>(f32(p&255u),f32((p>>8u)&255u),f32((p>>16u)&255u),f32(p>>24u));
     if box.z <= box.x { return c; }
     let lion = b.y == 3.;
-    let center = (box.xy+box.zw)*.5+vec2<f32>(-3.,7.);
-    let frad = (box.zw-box.xy)*select(vec2<f32>(.58,.80),vec2<f32>(.72,.73),lion);
-    let d = fur_outline(fuv*CELL,center,frad);
+    let center = (box.xy+box.zw)*.5+vec2<f32>(-3.,12.);
+    let frad = (box.zw-box.xy)*select(vec2<f32>(.68,.65),vec2<f32>(.72,.73),lion);
+    let q = (fuv*CELL-center)/frad;
+    let d = length(q)/(1.+.035*cos(10.*atan2(q.y,q.x)));
     let a = 1.-smoothstep(.96,1.02,d);
     let fur = sc_palette(0u).rgb;
-    let brown = mix(fur,sc_palette(6u).rgb,.65);
-    let color = select(fur*.94,mix(fur*.88,brown,smoothstep(.55,.94,d)),lion);
+    let color = select(mix(fur*1.04,fur*.45,smoothstep(.94,1.02,d)),mix(fur*.88,sc_palette(6u).rgb,smoothstep(.55,.94,d)),lion);
     return vec4<f32>(mix(color,c.rgb,c.a),c.a+a*(1.-c.a));
-}
-
-// One smooth, parametric silhouette for breed fur volumes.
-fn fur_outline(p: vec2<f32>, center: vec2<f32>, frad: vec2<f32>) -> f32 {
-    return length((p-center)/max(frad,vec2<f32>(1.)));
 }

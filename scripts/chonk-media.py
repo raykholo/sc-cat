@@ -38,6 +38,9 @@ subprocess.run(['magick',*stills,'+append',str(ROOT/'docs/img/chonk.png')],check
 
 # Retain the owner-supplied baseline for reproducible before/after reviews.
 before = ROOT/'media/review/chonk-before.png'
+if not before.exists():
+ before.parent.mkdir(parents=True,exist_ok=True)
+ before.write_bytes(subprocess.check_output(['git','show','26ec87f:docs/img/chonk.png'],cwd=ROOT))
 if before.exists():
  (ROOT/'media/review').mkdir(parents=True,exist_ok=True)
  subprocess.run(['magick',str(before),str(ROOT/'docs/img/chonk.png'),'-append','-background','#eef1f4','-alpha','remove',str(ROOT/'media/review/chonk-before-after.png')],check=True)
