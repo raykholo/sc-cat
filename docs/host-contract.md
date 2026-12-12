@@ -82,3 +82,18 @@ Rows 1..16 retain the hole scan. The grid height is 18. Sprite 3 replaces the
 second paw-print pair while visible. The cat and tree toy retain their own sprites.
 The thread is drawn in the same rectangle. Existing pounce, bat, and watch atlas
 poses remain available without duplicating cells.
+
+## Palette slot 15: shape settings
+
+These are palette fields, separate from the overlay parameter slots above.
+
+| Field | Meaning |
+|---|---|
+| 15.x | Chonk, clamped to 0–1: lean at 0, today's cat at 0.3, and maximum at 1. |
+| 15.y | Breed ID, reserved for the next release: house 0, Persian 1, Scottish Fold 2, lion 3, and tiger 4. |
+| 15.z | Size multiplier, reserved for the next release (house 1, big cats 1.6). Set to 1 even for a lean house cat. |
+| 15.w | Reserved, 0. |
+
+When x and z are both zero, the shader uses chonk 0.3 for old hosts.
+Chonk changes body girth and belly sag within the existing cell; placement,
+feet, head, ears, and tail length keep their original coordinates.

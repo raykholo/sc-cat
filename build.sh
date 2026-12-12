@@ -34,8 +34,11 @@ python3 scripts/shader-size.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 python3 tests/test_wgsl_minify.py
-python3 scripts/placement-sim.py
-python3 scripts/agent-placement-sim.py
+for chonk in 0 0.3 1; do
+    python3 scripts/placement-sim.py --chonk "$chonk"
+    python3 scripts/agent-placement-sim.py --chonk "$chonk"
+done
+python3 scripts/chonk-media.py
 python3 tests/test_yarn.py
 cp src/cat-mask.png src/cat-atlas.png src/plugin.json src/day.json src/night.json ${CAT_DIST:-dist}/pkg/
 rm -f dist/cat-chases-mouse.zip

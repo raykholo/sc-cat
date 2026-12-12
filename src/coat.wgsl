@@ -35,6 +35,38 @@ fn coat(c: vec4<f32>, cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
     }
     return vec4<f32>(rgb,c.a);
 }
+// Slot 15.y/z are reserved for breed and size; z also distinguishes old hosts.
+fn chonk_uv(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec2<f32> {
+    let settings = sc_palette(15u);
+    var amount = clamp(settings.x, 0.0, 1.0);
+    if settings.x == 0.0 && settings.z == 0.0 { amount = 0.3; }
+    if amount == 0.3 { return uv; }
+    let delta = amount - 0.3;
+    let original = sc_mask_load(cell_rect, uv);
+    // Head, legs, tail, and props always keep their original samples.
+    if original.x != 0u && (original.y & 3u) != 1u { return uv; }
+    var source = uv;
+    // Find the nearest body texel, including just outside its outlined silhouette.
+    var best = 100.0;
+    var body = vec4<u32>(0u);
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let offset = vec2<f32>(f32(i)*0.035, f32(j)*0.035);
+            let m = sc_mask_load(cell_rect, clamp(uv+offset,vec2<f32>(0.0),vec2<f32>(1.0)));
+            if m.x >= 1u && m.x <= 3u && (m.y & 3u) == 1u && dot(offset,offset) < best {
+                best = dot(offset,offset); body = m;
+            }
+        }
+    }
+    if best == 100.0 { return uv; }
+    let local = vec2<f32>(body.zw)/255.0;
+    // Inverse horizontal girth and lower-belly sag; the back never rises.
+    source = uv - delta*vec2<f32>((0.5-local.x)*0.10, local.y*local.y*0.055);
+    let sampled = sc_mask_load(cell_rect, source);
+    if sampled.x != 0u && (sampled.y & 3u) != 1u { return uv; }
+    return source;
+}
 fn coat_sample(cell_rect: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
-    return coat(sc_atlas_sample(cell_rect,uv),cell_rect,uv);
+    let source = chonk_uv(cell_rect,uv);
+    return coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
 }

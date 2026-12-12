@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""CPU preview recordings; GPU harness validation remains a host check."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location('preview',ROOT/'scripts/coat-preview.py')
+p=importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
+layout=json.loads((ROOT/'art/atlas-layout.json').read_text())
+w,h,atlas=p.image.read(ROOT/'src/cat-atlas.png')
+_,_,mask=p.image.read(ROOT/'src/cat-mask.png')
+cw,ch=layout['cell_px']
+animations={a['name']:a for a in layout['animations']}
+# Identity compares against direct atlas reads, independently of the warp.
+count=0
+for n in range(sum(a['frames'] for a in layout['animations'])):
+ actual=p.frame(p.DEFAULT,n,w,atlas,mask,layout,.3)
+ old=p.frame(p.DEFAULT,n,w,atlas,mask,layout,0,0)
+ expected=b''.join(atlas[((n//layout['columns']*ch+y)*w+n%layout['columns']*cw)*4:((n//layout['columns']*ch+y)*w+n%layout['columns']*cw+cw)*4] for y in range(ch))
+ assert actual==expected and old==expected, f'identity changed in cell {n}'
+ count+=cw*ch
+print(f'chonk identity: {count} pixels, 0 differing (0.3 and old host, all cells)',flush=True)
+scratch=ROOT/'.lane/chonk'; scratch.mkdir(parents=True,exist_ok=True)
+stills=[]
+for name,amount in [('lean',0),('default',.3),('max',1)]:
+ frames=[]; durations=[]
+ for pose in ('walk','sit','loaf'):
+  a=animations[pose]
+  for i in range(a['frames']):
+   raw=p.frame(p.DEFAULT,a['first']+i,w,atlas,mask,layout,amount)
+   path=scratch/f'{name}-{pose}-{i}.png'
+   p.image.write(path,cw,ch,raw)
+   frames.extend(['-delay',str(round(100/a['fps'])),str(path)])
+ subprocess.run(['magick',*frames,'-background','#eef1f4','-alpha','remove','-loop','0',str(ROOT/f'media/chonk-{name}.gif')],check=True)
+ stills.append(str(scratch/f'{name}-walk-0.png'))
+subprocess.run(['magick',*stills,'+append',str(ROOT/'docs/img/chonk.png')],check=True)

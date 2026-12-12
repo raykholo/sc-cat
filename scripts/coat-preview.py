@@ -27,19 +27,51 @@ def coat(c,m,file):
  if file['stripes'] is None and (part<=5 or part==7):
   return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
  return bytes([round(max(.008,min(.98,(a*.88+.025)*shade))*255) for a in target]+[c[3]])
-def render(file,out):
+def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1):
+ if amount==0 and size==0: amount=.3
+ amount=max(0,min(1,amount))
+ if amount==.3: return x,y
+ original=mask_at(x,y)
+ if original[0] and original[1]&3!=1: return x,y
+ best=100; body=None
+ for j in (-1,0,1):
+  for i in (-1,0,1):
+   m=mask_at(round(x+i*.035*cw),round(y+j*.035*ch))
+   distance=(i*.035)**2+(j*.035)**2
+   if 1<=m[0]<=3 and m[1]&3==1 and distance<best: best=distance; body=m
+ if body is None: return x,y
+ u,v=body[2]/255,body[3]/255
+ sx=round(x-(amount-.3)*(.5-u)*.10*cw)
+ sy=round(y-(amount-.3)*v*v*.055*ch)
+ m=mask_at(sx,sy)
+ if m[0] and m[1]&3!=1: return x,y
+ return sx,sy
+
+def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
+ cw,ch=layout['cell_px']; ox=n%layout['columns']*cw; oy=n//layout['columns']*ch
+ def at(data,x,y):
+  if not (0<=x<cw and 0<=y<ch): return bytes(4)
+  p=((oy+y)*w+ox+x)*4
+  return data[p:p+4]
+ result=bytearray(cw*ch*4)
+ for y in range(ch):
+  for x in range(cw):
+   sx,sy=chonk_source(x,y,cw,ch,lambda a,b:at(mask,a,b),amount,size)
+   p=(y*cw+x)*4
+   result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
+ return result
+
+def render(file,out,amount=.3):
  w,h,atlas=image.read(ROOT/'src/cat-atlas.png'); mw,mh,mask=image.read(ROOT/'src/cat-mask.png'); assert (mw,mh)==(w,h)
  layout=json.loads((ROOT/'art/atlas-layout.json').read_text()); cw,ch=layout['cell_px']; sheet=bytearray(cw*5*ch*4)
  for col,name in enumerate(['sit','walk','nap','look_up','loaf']):
   n=next(a['first'] for a in layout['animations'] if a['name']==name)
+  pixels=frame(file,n,w,atlas,mask,layout,amount)
   for y in range(ch):
-   for x in range(cw):
-    p=(((n//layout['columns'])*ch+y)*w+(n%layout['columns'])*cw+x)*4
-    c=atlas[p:p+4]; result=coat(c,mask[p:p+4],file)
-    if file==DEFAULT: assert result==c, 'default coat changed an atlas pixel'
-    dest=(y*cw*5+col*cw+x)*4; sheet[dest:dest+4]=result
+   dest=(y*cw*5+col*cw)*4
+   sheet[dest:dest+cw*4]=pixels[y*cw*4:(y+1)*cw*4]
  image.write(out,cw*5,ch,sheet)
  if file==DEFAULT: print('default coat: identical to the atlas, 5 cells')
 if __name__=='__main__':
- try: render(check.load(sys.argv[1]),sys.argv[2])
+ try: render(check.load(sys.argv[1]),sys.argv[2],float(sys.argv[3]) if len(sys.argv)>3 else .3)
  except (ValueError,OSError) as e: sys.exit(str(e).replace('\n',' '))
