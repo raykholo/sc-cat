@@ -90,10 +90,13 @@ These are palette fields, separate from the overlay parameter slots above.
 | Field | Meaning |
 |---|---|
 | 15.x | Chonk, clamped to 0–1: lean at 0, today's cat at 0.3, and maximum at 1. |
-| 15.y | Breed ID, reserved for the next release: house 0, Persian 1, Scottish Fold 2, lion 3, and tiger 4. |
-| 15.z | Size multiplier, reserved for the next release (house 1, big cats 1.6). Set to 1 even for a lean house cat. |
+| 15.y | Breed ID: house 0, Persian 1, Scottish Fold 2, lion 3, and tiger 4. |
+| 15.z | Size multiplier, clamped to 0.5–2 (zero falls back to 1). The house preset uses 1; lion and tiger presets use 1.6. Set to 1 even for a lean house cat. |
 | 15.w | Reserved, 0. |
 
-When x and z are both zero, the shader uses chonk 0.3 for old hosts.
+The multiplier combines with `sc.settings.x`, the overlay Size setting clamped
+to 0.25–1.5 (default 0.66), in both animated and still overlays.
+When x and z are both zero, the shader uses chonk 0.3 and skips breed shaping
+for old hosts. Tiger stripes require z greater than zero.
 Chonk changes body girth and belly sag within the existing cell; placement,
 feet, head, ears, and tail length keep their original coordinates.
