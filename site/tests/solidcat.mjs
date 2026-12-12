@@ -357,7 +357,13 @@ async function session(locale, catOnly = false) {
       await settled();
       assert(await waitFor('cat_nav:face:front'), 'front face handle');
       await click('cat_nav:face:front');
-      const cam = await settled();
+      // The turn glides and may start a few frames after the click: wait for it to arrive, then settle.
+      let cam = await call('ui.camera', {});
+      for (let i = 0; i < 40 && !(close(cam.yaw, 0) && close(cam.pitch, 0)); i++) {
+        await page.waitForTimeout(250);
+        cam = await call('ui.camera', {});
+      }
+      cam = await settled();
       assert(close(cam.yaw, 0) && close(cam.pitch, 0), `yaw ${cam.yaw}, pitch ${cam.pitch}`);
     });
     await step('tree at 200%', async () => {
