@@ -76,7 +76,8 @@ async function navigateUntilUp(page, profile) {
       await within(query(), 2000, 'second UI handle query did not answer within 2 s');
       last = 'two nonempty UI handle replies received';
       console.log(`${profile}: startup check passed via ${readinessPath}`);
-    })(), 30000, 'app did not become responsive within 30 s of navigation');
+    // 90 s: a hosted runner fresh from the release build has answered in 20 s and, once, not in 30.
+    })(), 90000, 'app did not become responsive within 90 s of navigation');
   } catch (error) {
     throw new Error(`${profile}: ${error.message}; readiness path: ${readinessPath}; ${startupDetail}; last seen: ${last}; console: ${note}`);
   } finally {
