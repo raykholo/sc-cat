@@ -16,8 +16,8 @@ for n in range(sum(a['frames'] for a in layout['animations'])):
     for y in range(ch):
         start = ((n//layout['columns']*ch+y)*w+n%layout['columns']*cw)*4
         row = mask[start:start+cw*4]
-        hp.extend((x,y) for x,(part,reg) in enumerate(zip(row[::4],row[1::4])) if part and reg&3 == 0)
-        points.extend((x,y) for x,(part,reg) in enumerate(zip(row[::4],row[1::4])) if part and reg&3 == 1)
+        hp.extend((x,y) for x,(part,reg) in enumerate(zip(row[::4],row[1::4])) if part&15 and reg&3 == 0)
+        points.extend((x,y) for x,(part,reg) in enumerate(zip(row[::4],row[1::4])) if part&15 and reg&3 == 1)
     if points:
         xs, ys = zip(*points)
         b = [max(0,min(xs)-2), max(0,min(ys)-2), min(cw-1,max(xs)+2), min(ch-1,max(ys)+2)]

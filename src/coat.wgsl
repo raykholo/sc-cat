@@ -1,7 +1,26 @@
+// The low nibble retains the host mask contract; the high nibble is a leg SDF.
+fn cat_mask(r: vec4f, uv: vec2f) -> vec4u {
+    let m = sc_mask_load(r,uv);
+    return vec4u(m.x & 15u,m.yzw);
+}
+fn leg_distance(r: vec4f, uv: vec2f) -> f32 {
+    let p = uv*CELL;
+    let q = floor(p); let t = fract(p);
+    var d = 0.;
+    for (var j = 0u; j < 2u; j++) {
+        for (var i = 0u; i < 2u; i++) {
+            let m = sc_mask_load(r,(q+vec2f(f32(i),f32(j)))/CELL);
+            d += (f32(m.x >> 4u)-7.5)*.5*select(1.-t.x,t.x,i==1u)*select(1.-t.y,t.y,j==1u);
+        }
+    }
+    return d;
+}
 // Mask bytes: part, region, fl u, fl v. See docs/coat-mask.md.
 fn coat(c: vec4f, cell_rect: vec4f, fuv: vec2f) -> vec4f {
+    return coat_mask(c,cat_mask(cell_rect,fuv));
+}
+fn coat_mask(c: vec4f, raw: vec4u) -> vec4f {
     if sc_palette(14u).y == 1. { return c; }
-    let raw = sc_mask_load(cell_rect, fuv);
     let m = vec4<u32>(raw.x, raw.y & 3u, raw.zw);
     if m.x == 0u || m.x > 8u { return c; }
     var fi = m.x - 1u;
@@ -66,8 +85,8 @@ fn chonk_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     let y = select(base+(py-bottom)*(GROUND*1.5-base)/max(1.,GROUND*1.5-bottom),box.y+(py-box.y)*(base-box.y)/max(1.,bottom-box.y),py < bottom);
     // Keep the original leg heights in front of the expanded belly.
     let foot = vec2f(x,py)/CELL;
-    let m = sc_mask_load(cell_rect,foot);
-    if amount > .3 && m.x > 0u && (m.y&3u) == 2u { return foot; }
+    let m = cat_mask(cell_rect,foot);
+    if fs.y >= 3. && amount > .3 && m.x > 0u && (m.y&3u) == 2u { return foot; }
     return vec2f(x,y)/CELL;
 }
 // Breed warps run before chonk; breed zero takes the exact original path.
@@ -76,7 +95,7 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     if fs.x == 0. && fs.z == 0. { return fuv; }
     let breed = fs.y;
     if breed != 1. && breed != 2. && breed != 3. { return fuv; }
-    let original = sc_mask_load(cell_rect,fuv);
+    let original = cat_mask(cell_rect,fuv);
     // Dilate tail coverage in pixel space, never along mask UVs: those UVs
     // reverse at curled tips and split a directional warp into separate strokes.
     if breed != 2. && original.x == 0u {
@@ -84,7 +103,7 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
         for (var y = -3; y <= 3; y++) {
             for (var x = -3; x <= 3; x++) {
                 let d = vec2f(f32(x),f32(y));
-                let m = sc_mask_load(cell_rect,fuv+d/CELL);
+                let m = cat_mask(cell_rect,fuv+d/CELL);
                 if dot(d,d) < distance && m.x > 0u && (m.y&3u) == 3u && (breed == 1. || m.z > 210u) {
                     distance = dot(d,d); tail_source = fuv+d/CELL;
                 }
@@ -99,7 +118,7 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
             let d = vec2f(f32(i)*.024,f32(j)*.036);
-            let m = sc_mask_load(cell_rect,fuv+d);
+            let m = cat_mask(cell_rect,fuv+d);
             if m.x > 0u && m.x <= 8u && dot(d,d) < best {
                 near = m; offset = d; best = dot(d,d);
             }
@@ -130,17 +149,31 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
     var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
     // Re-ink the body/leg joins after expansion: the atlas deliberately
     // erases these strokes to blend the default legs into the body.
-    let tail = sc_mask_load(cell_rect,source);
-    if b.x > .3 && tail.x > 0u && ((tail.y&3u) == 1u || (tail.y&3u) == 2u) {
+    let tail = cat_mask(cell_rect,source);
+    if b.y >= 3. && b.x > .3 && tail.x > 0u && ((tail.y&3u) == 1u || (tail.y&3u) == 2u) {
         for (var j = -1; j <= 1; j++) {
             for (var i = -1; i <= 1; i++) {
                 let uv = fuv+vec2f(f32(i),f32(j))/CELL;
-                let m = sc_mask_load(cell_rect,chonk_uv(cell_rect,breed_uv(cell_rect,uv)));
+                let m = cat_mask(cell_rect,chonk_uv(cell_rect,breed_uv(cell_rect,uv)));
                 if (m.x == 0u || (m.y&3u) != (tail.y&3u)) && ((tail.y&3u) == 2u || m.x > 0u) {
                     c = vec4f(vec3f(.2901961,.1490196,.0784314),c.a);
                 }
             }
         }
+    }
+    if b.x > .3 && b.y < 3. {
+        // Sample the complete original rounded legs independently of the belly.
+        let foot = vec2f(source.x,fuv.y);
+        let d = leg_distance(cell_rect,foot);
+        let a = 1.-smoothstep(-.5,.5,d);
+        let m = cat_mask(cell_rect,foot);
+        let paw = m.x == 4u;
+        let fill = select(mix(vec3f(.878431,.541176,.266667),vec3f(.811765,.458824,.207843),clamp((foot.y*CELL.y-100.)/56.,0.,1.)),vec3f(1.,.964706,.917647),paw);
+        var leg = coat_mask(vec4f(fill,1.),vec4u(select(1u,4u,paw),254u,m.zw));
+        let ink = 1.-smoothstep(-1.2,-.2,d);
+        leg = vec4f(mix(vec3f(.627451,.407843,.290196),leg.rgb,ink),a);
+        let alpha = a+c.a*(1.-a);
+        c = vec4f((leg.rgb*a+c.rgb*c.a*(1.-a))/max(alpha,.001),alpha);
     }
     if (tail.y&3u) == 3u && (b.y == 1. || (b.y == 3. && tail.z > 210u)) {
         c = vec4f(select(sc_palette(0u).rgb,sc_palette(6u).rgb,b.y == 3.)*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);

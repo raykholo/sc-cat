@@ -4,7 +4,8 @@ The mask uses the atlas dimensions and unchanged cell positions. It is data, not
 
 RGBA bytes mean:
 
-- R: 0 untouched; 1 fur; 2 stripes; 3 belly or muzzle; 4 paws; 5 blaze area; 6 iris; 7 tail tip; 8 ear inner.
+- R low nibble: 0 untouched; 1 fur; 2 stripes; 3 belly or muzzle; 4 paws; 5 blaze area; 6 iris; 7 tail tip; 8 ear inner.
+- R high nibble: full unoccluded leg signed distance, decoded as `(value - 7.5) / 2` pixels, clamped to the four-pixel fringe. Interpolate this field before applying smooth outline and coverage ramps. `scripts/leg-distance.py` derives it from the original leg and paw paths after mask generation.
 - G: low two bits: 0 head; 1 body; 2 legs; 3 tail. Upper six bits: stripe-free relative form lightness, 0–63.
 - B: local u, 0–255, front to back.
 - A: local v, 0–255, top to bottom. This is data even when zero.
@@ -78,3 +79,5 @@ at body/leg joins and leg edges after both breed and chonk warps, using the
 atlas body ink (#4a2614). Default and lean bypass this band. The CPU mirror
 uses the same composed neighbor samples and ink; it does not recolor the band.
 WGSL standard float vector aliases keep the added sampling within shader limits.
+
+Above default chonk, house, Persian and Scottish Fold composite the complete leg field in front of the expanded belly, keeping the original rounded tops and tapered paws. Default and lean sampling ignore the field.

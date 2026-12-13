@@ -31,7 +31,7 @@ for path in sorted((ROOT/'coats').glob('*.json')):
         for y in range(oy, oy+ch):
             for x in range(ox, ox+cw):
                 p = (y*w+x)*4
-                if mask[p] != 2 or mask[p+1] & 3 != 1 or atlas[p+3] < 250:
+                if mask[p]&15 != 2 or mask[p+1] & 3 != 1 or atlas[p+3] < 250:
                     continue
                 # Use the nearest fur at the same height on either side.
                 neighbours = []
@@ -46,7 +46,7 @@ for path in sorted((ROOT/'coats').glob('*.json')):
                         if not ox <= nx < ox+cw:
                             break
                         q = (y*w+nx)*4
-                        if mask[q] == 1 and mask[q+1] & 3 == 1 and atlas[q+3] >= 250:
+                        if mask[q]&15 == 1 and mask[q+1] & 3 == 1 and atlas[q+3] >= 250:
                             # Patch edges are intentional colour changes, not streaks.
                             if coat['stripes'] is None and max(abs(a-b) for a,b in zip(centre_paint, paint(q))) > 2:
                                 break

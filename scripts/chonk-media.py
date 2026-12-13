@@ -44,3 +44,11 @@ if not before.exists():
 if before.exists():
  (ROOT/'media/review').mkdir(parents=True,exist_ok=True)
  subprocess.run(['magick',str(before),str(ROOT/'docs/img/chonk.png'),'-append','-background','#eef1f4','-alpha','remove',str(ROOT/'media/review/chonk-before-after.png')],check=True)
+
+# Match the supplied 3x crop: max walk frame in the lower (after) row.
+subprocess.run(['magick',str(ROOT/'media/review/chonk-before-after.png'),'-resize','300%','-crop','735x417+1560+570','+repage',str(ROOT/'media/review/max-legs-after.png')],check=True)
+for breed in ('house','persian','scottish-fold'):
+ coat = p.DEFAULT if breed=='house' else p.check.load(ROOT/f'coats/{breed}.json')
+ for pose in ('walk','sit','loaf'):
+  raw=p.frame(coat,animations[pose]['first'],w,atlas,mask,layout,1)
+  p.image.write(ROOT/f'media/review/{breed}-max-{pose}.png',cw,ch,raw)

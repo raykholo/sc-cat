@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = '91dff3b4e5f0aa272f632dc5a72dea7e40262451685ed18ed60f5ca16d8c1088'
+COAT_WGSL_SHA256 = '9af2bf5ed31a3eb839f4e70e0a21ad96532755b0ac43231b9d6d0a7400d02662'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -16,6 +16,7 @@ def rgb(s): return [int(s[i:i+2],16)/255 for i in (1,3,5)]
 def coat(c,m,file):
  if all(file[k]==DEFAULT[k] for k in DEFAULT if k!='name'): return c
  part,encoded,u,v=m
+ part &= 15
  region=encoded & 3
  if part==0 or part>8: return c
  local=[u/255,v/255]; key=KEYS[part-1]; target=rgb(file[key] or file['fur'])
@@ -93,20 +94,23 @@ def breed_source(x,y,cw,ch,mask_at,breed,tail_box=None):
  return sx,sy
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
+ def smooth(a,b,v):
+  t=max(0,min(1,(v-a)/(b-a))); return t*t*(3-2*t)
  cw,ch=layout['cell_px']; ox=n%layout['columns']*cw; oy=n//layout['columns']*ch
  def at(data,x,y):
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   x,y=round(x),round(y)
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   p=((oy+y)*w+ox+x)*4
-  return data[p:p+4]
+  c=data[p:p+4]
+  return bytes((c[0]&15,*c[1:])) if data is mask else c
  tail_pixels=[(x,y) for y in range(ch) for x in range(cw) if (m:=at(mask,x,y))[0] and m[1]&3==3]
  tail_box=(min(x for x,y in tail_pixels),min(y for x,y in tail_pixels),max(x for x,y in tail_pixels),max(y for x,y in tail_pixels)) if tail_pixels else (0,0,-9,-9)
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):
    bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house",tail_box)
-   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
+   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:bytes(4) if file.get("breed","house") in ("house","persian","scottish-fold") else at(mask,a,b),amount,size,body_bounds[n])
    p=(y*cw+x)*4
    if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
@@ -118,15 +122,28 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
     filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
     result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
    tail=at(mask,sx,sy)
-   if amount>.3 and tail[0] and tail[1]&3 in (1,2):
+   if file.get("breed","house") not in ("house","persian","scottish-fold") and amount>.3 and tail[0] and tail[1]&3 in (1,2):
     edge=False
     for j in (-1,0,1):
      for i in (-1,0,1):
       bx,by=breed_source(x+i,y+j,cw,ch,lambda a,b:at(mask,a,b),file.get('breed','house'),tail_box)
-      ex,ey=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
+      ex,ey=chonk_source(bx,by,cw,ch,lambda a,b:bytes(4) if file.get("breed","house") in ("house","persian","scottish-fold") else at(mask,a,b),amount,size,body_bounds[n])
       m=at(mask,ex,ey)
       if (not m[0] or m[1]&3 != tail[1]&3) and (tail[1]&3==2 or m[0]): edge=True
     if edge: result[p:p+3]=bytes((74,38,20))
+   if amount>.3 and file.get('breed','house') in ('house','persian','scottish-fold'):
+    ix,iy=math.floor(sx),y; dx=sx-ix
+    def distance(xx,yy):
+     if not (0<=xx<cw and 0<=yy<ch): return 3.75
+     return ((mask[((oy+yy)*w+ox+xx)*4]>>4)-7.5)*.5
+    d=distance(ix,iy)*(1-dx)+distance(ix+1,iy)*dx
+    a=1-smooth(-.5,.5,d); ink=1-smooth(-1.2,-.2,d)
+    lm=at(mask,sx,y); t=max(0,min(1,(y-100)/56))
+    fill=(255,246,234) if lm[0]==4 else tuple(round(a*(1-t)+b*t) for a,b in zip((224,138,68),(207,117,53)))
+    lc=coat(bytes((*fill,255)),bytes((4 if lm[0]==4 else 1,254,*lm[2:])),file)
+    color=[v*(1-ink)+lc[k]/255*ink for k,v in enumerate((.627451,.407843,.290196))]
+    ca=result[p+3]/255; alpha=a+ca*(1-a)
+    result[p:p+4]=bytes([round((color[k]*a+result[p+k]/255*ca*(1-a))/max(alpha,.001)*255) for k in range(3)]+[round(alpha*255)])
    if tail[0] and tail[1]&3==3 and not (amount==0 and size==0) and (file.get('breed')=='persian' or file.get('breed')=='lion' and tail[2]>210):
     result[p:p+3]=bytes(round(v*(.45 if math.hypot(sx-x,sy-y)>2 else .9)*255) for v in rgb(file['tail_tip'] if file.get('breed')=='lion' else file['fur']))
  if file.get('breed') in ('lion','persian') and not (amount==0 and size==0):

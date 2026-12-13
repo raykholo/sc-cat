@@ -44,11 +44,11 @@ def properties():
                 q = ((oy+y)*w+ox+x)*4
                 c, m = atlas[q:q+4], mask[q:q+4]
                 require(p.coat(c, m, p.DEFAULT) == c, 'default: orange atlas bypass changed')
-                if m[0] == 5 and c[3] >= 250:
+                if m[0]&15 == 5 and c[3] >= 250:
                     blaze.add((x, y))
                 # Near full form lightness, outside every patch: unpainted base fur.
                 region = m[1] & 3
-                if m[0] != 1 or m[1] >> 2 < 60 or c[3] < 250:
+                if m[0]&15 != 1 or m[1] >> 2 < 60 or c[3] < 250:
                     continue
                 local = (m[2]/255, m[3]/255)
                 if any(['head', 'body', 'legs', 'tail'].index(mark['region']) == region
