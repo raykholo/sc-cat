@@ -1,3 +1,4 @@
+const INK = vec3f(.2901961,.1490196,.0784314);
 // Mask bytes: part, region, fl u, fl v. See docs/coat-mask.md.
 fn coat(c: vec4f, cell_rect: vec4f, fuv: vec2f) -> vec4f {
     if sc_palette(14u).y == 1. { return c; }
@@ -104,14 +105,7 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
         }
         return fuv;
     }
-    if region == 2u { return fuv; }
-    if region == 3u { return fuv; }
-    var source = fuv;
-    if region == 0u && breed == 1. {
-        // Move the projecting nose back towards the cheeks.
-        source.x += max(0.,.5-fl.x)*.28*smoothstep(.35,.60,fl.y);
-    }
-    return source;
+    return fuv + select(vec2f(0.),vec2f(0.,(fl.y-.5)*.05),region == 1u);
 }
 // Only the torso is deformed. Leg coverage includes the atlas stroke's
 // unlabelled antialiased fringe; its colour always comes from the atlas.
@@ -155,7 +149,6 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
         source = body_source(cell_rect,original);
         if leg_art(cell_rect,original) { source = original; }
     }
-    let b = sc_palette(15u);
     if source.x < 0. { return vec4f(0.); }
     var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
     let tail = sc_mask_load(cell_rect,source);
@@ -167,25 +160,29 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
                 let uv = original+vec2f(f32(i),f32(j))/CELL;
                 let m = sc_mask_load(cell_rect,select(chonk_uv(cell_rect,uv),uv,(tail.y&3u) == 2u));
                 if (m.x == 0u || (m.y&3u) != (tail.y&3u)) && ((tail.y&3u) == 2u || m.x > 0u) {
-                    c = vec4f(vec3f(.2901961,.1490196,.0784314),c.a);
+                    c = vec4f(INK,c.a);
                 }
             }
         }
     }
-    if (tail.y&3u) == 3u && b.y == 1. {
-        c = vec4f(sc_palette(0u).rgb*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);
-    }
-    if b.z == 0. || b.y != 1. { return c; }
+    if settings.z == 0. || settings.y != 1. { return c; }
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
     let p = HEAD_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4f(f32(p&255u),f32((p>>8u)&255u),f32((p>>16u)&255u),f32(p>>24u));
-    if box.z <= box.x { return c; }
-    let center = (box.xy+box.zw)*.5+vec2f(-3.,12.);
-    let frad = (box.zw-box.xy)*vec2f(.68,.65);
-    let q = (fuv*CELL-center)/frad;
-    let d = length(q)/(1.+.035*cos(10.*atan2(q.y,q.x)));
-    let a = 1.-smoothstep(.96,1.02,d);
+    // One filled silhouette joins the low ears, round cheeks and chest ruff.
+    let q = (fuv*CELL-(box.xy+box.zw)*.5)/((box.zw-box.xy)*vec2f(.65,.53));
+    let head = length(q/vec2f(1.,1.25))-1.;
+    let ear = length((vec2f(abs(q.x),q.y)-vec2f(.70,-.72))/vec2f(.30,.38))-1.;
+    let d = min(head,ear);
     let fur = sc_palette(0u).rgb;
-    let color = mix(fur*1.04,fur*.45,smoothstep(.94,1.02,d));
-    return vec4f(mix(color,c.rgb,c.a),c.a+a*(1.-c.a));
+    // Erase the profile drawing, including its whiskers and ear fringe.
+    if all(fuv*CELL >= box.xy-vec2f(12.,12.)) && all(fuv*CELL <= box.zw+vec2f(18.,0.)) { c = vec4f(0.); }
+    if d > 0. { return c; }
+    var color = fur;
+    if d > -.09 { color = INK; }
+    let eye = length((vec2f(abs(q.x),q.y)-vec2f(.43,-.08))/vec2f(.235,.28));
+    if eye < 1. { color = select(INK,sc_palette(5u).rgb,eye > .43 && eye < .79); }
+    // A tiny high nose leaves full, flat cheeks.
+    if length(q-vec2f(0.,.12))<.1 { color = sc_palette(7u).rgb; }
+    return vec4f(color,1.);
 }

@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'fc57cd9538b4541355231957d677fa705146206a903c9e79a17ac6c7a83511be'
+COAT_WGSL_SHA256 = '741c1fb94d0d52399f80c740fa241998b108ee572f726831657c0e27f53a7b6c'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -92,14 +92,9 @@ def breed_source(x,y,cw,ch,mask_at,breed,tail_box=None):
  if breed=='scottish-fold':
   if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
   return x,y
+ if region==1: return x,y+(v-.5)*.05*ch
  if region==2: return x,y
- gx,gy=0,0
- if region==3: return x,y
- taper=1
- sx=x-(.5-u)*gx*cw*taper
- sy=y-(v-.5)*gy*ch*taper
- if region==0: sx+=max(0,.5-u)*.28*cw*smooth(.35,.60,v)
- return sx,sy
+ return x,y
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
  if file.get('breed', 'house') not in ('house', 'persian', 'scottish-fold'):
@@ -139,22 +134,27 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
       tx,ty=chonk_source(bx+i,by+j,cw,ch,None,amount,size,body_bounds[n])
       m=at(mask,bx+i,by+j) if tail[1]&3==2 else at(mask,tx,ty)
       if (not m[0] or m[1]&3!=tail[1]&3) and (tail[1]&3==2 or m[0]): result[p:p+3]=bytes((74,38,20))
-   if tail[0] and tail[1]&3==3 and not (amount==0 and size==0) and file.get('breed')=='persian':
-    result[p:p+3]=bytes(round(v*(.45 if math.hypot(sx-x,sy-y)>2 else .9)*255) for v in rgb(file['fur']))
  if file.get('breed') == 'persian' and not (amount==0 and size==0):
   x0,y0,x1,y1=head_bounds[n]
   if x1>x0:
-   cx,cy=(x0+x1)*.5-3,(y0+y1)*.5+12
-   rx,ry=(x1-x0)*.68,(y1-y0)*.65
-   fur=rgb(file['fur'])
+   cx,cy=(x0+x1)*.5,(y0+y1)*.5
+   rx,ry=(x1-x0)*.65,(y1-y0)*.53
+   fur=rgb(file['fur']); ink=[74/255,38/255,20/255]
    for y in range(ch):
     for x in range(cw):
-     d=fur_outline(x,y,cx,cy,rx,ry)/(1+.035*math.cos(10*math.atan2((y-cy)/ry,(x-cx)/rx)))
-     def smooth(a,b,v):
-      t=max(0,min(1,(v-a)/(b-a))); return t*t*(3-2*t)
-     a=1-smooth(.96,1.02,d); p=(y*cw+x)*4; ca=result[p+3]/255
-     color=[v*(1.04*(1-smooth(.94,1.02,d))+.45*smooth(.94,1.02,d)) for v in fur]
-     result[p:p+4]=bytes([round(v*255*(1-ca)+result[p+k]*ca) for k,v in enumerate(color)]+[round((ca+a*(1-ca))*255)])
+     qx,qy=(x-cx)/rx,(y-cy)/ry
+     d=min(math.hypot(qx,qy/1.25)-1,math.hypot((abs(qx)-.70)/.30,(qy+.72)/.38)-1)
+     p=(y*cw+x)*4
+     if x0-12<=x<=x1+18 and y0-12<=y<=y1: result[p:p+4]=bytes(4)
+     if d>0: continue
+     color=fur
+     if d>-.09: color=ink
+     eye=math.hypot((abs(qx)-.43)/.235,(qy+.08)/.28)
+     if eye<1: color=ink
+     if eye<.79: color=rgb(file['eyes'])
+     if eye<.43: color=ink
+     if math.hypot(qx,qy-.12)<.1: color=rgb(file['ear_inner'])
+     result[p:p+4]=bytes([round(v*255) for v in color]+[255])
  return result
 
 def fur_outline(x,y,cx,cy,rx,ry):
