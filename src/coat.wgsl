@@ -113,26 +113,29 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     }
     return source;
 }
-// Only the torso is deformed. Leg coverage includes the atlas stroke's
-// unlabelled antialiased fringe; its colour always comes from the atlas.
-fn leg_art(r: vec4f, uv: vec2f) -> bool {
+// Assign the entire atlas stroke, including its filtered fringe, to the
+// nearest painted region. Never warp unlabelled head or tail ink as torso ink.
+fn art_region(r: vec4f, uv: vec2f) -> u32 {
     let m = sc_mask_load(r,uv);
-    if (m.y&3u) == 2u && m.x > 0u { return true; }
-    if m.x > 0u || sc_atlas_sample(r,uv).a == 0. { return false; }
-    for (var j = -1; j <= 1; j++) {
-        for (var i = -1; i <= 1; i++) {
-            let near = sc_mask_load(r,uv+vec2f(f32(i),f32(j))/CELL);
-            if near.x > 0u && (near.y&3u) == 2u { return true; }
+    if m.x > 0u { return m.y&3u; }
+    var region = 4u; var best = 17.;
+    for (var j = -4; j <= 4; j++) {
+        for (var i = -4; i <= 4; i++) {
+            let d = vec2f(f32(i),f32(j));
+            let near = sc_mask_load(r,uv+d/CELL);
+            if near.x > 0u && dot(d,d) < best {
+                best = dot(d,d); region = near.y&3u;
+            }
         }
     }
-    return false;
+    return region;
 }
 fn body_source(r: vec4f, uv: vec2f) -> vec2f {
     let grown = chonk_uv(r,uv);
-    let m = sc_mask_load(r,grown);
-    if (m.x > 0u && (m.y&3u) == 1u) || (m.x == 0u && sc_atlas_sample(r,grown).a > 0.) { return grown; }
+    let region = art_region(r,grown);
+    if region == 1u { return grown; }
     // Keep the head, tail, and atlas legs at their original coordinates.
-    if leg_art(r,grown) {
+    if region == 2u {
         let n = u32(r.y/CELL.y)*COLS+u32(r.x/CELL.x);
         let base = f32(CHONK_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))]>>24u)-2.;
         if grown.y*CELL.y <= base {
@@ -144,7 +147,7 @@ fn body_source(r: vec4f, uv: vec2f) -> vec2f {
         }
         return vec2f(-1.);
     }
-    return uv;
+    return select(uv,vec2f(-1.),art_region(r,uv) == 1u);
 }
 fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
     let original = breed_uv(cell_rect,fuv);
@@ -153,29 +156,39 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
     var source = original;
     if warp {
         source = body_source(cell_rect,original);
-        if leg_art(cell_rect,original) { source = original; }
+        if art_region(cell_rect,original) == 2u { source = original; }
     }
-    let b = sc_palette(15u);
     if source.x < 0. { return vec4f(0.); }
     var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
     let tail = sc_mask_load(cell_rect,source);
     // Restore the crisp body stroke at joins, as in the outline revision.
-    // Legs retain the drawing's own stroke and shading.
-    if warp && tail.x > 0u && ((tail.y&3u) == 2u || (settings.x > .3 && (tail.y&3u) == 1u && all(source == chonk_uv(cell_rect,original)))) {
+    // Average leg coverage before shading the stroke; binary mask edges
+    // otherwise cut stair steps into the atlas at knees and paws.
+    if warp {
+        var inside = 0.;
+        for (var j = -1; j <= 1; j++) {
+            for (var i = -1; i <= 1; i++) {
+                let m = sc_mask_load(cell_rect,original+vec2f(f32(i),f32(j))/CELL);
+                if m.x > 0u && (m.y&3u) == 2u { inside += 1./9.; }
+            }
+        }
+        c = vec4f(mix(c.rgb,vec3f(.29,.15,.08),smoothstep(0.,.7,1.-abs(2.*inside-1.))),c.a);
+    }
+    if warp && (tail.y&3u) == 1u && all(source == chonk_uv(cell_rect,original)) {
         for (var j = -1; j <= 1; j++) {
             for (var i = -1; i <= 1; i++) {
                 let uv = original+vec2f(f32(i),f32(j))/CELL;
-                let m = sc_mask_load(cell_rect,select(chonk_uv(cell_rect,uv),uv,(tail.y&3u) == 2u));
-                if (m.x == 0u || (m.y&3u) != (tail.y&3u)) && ((tail.y&3u) == 2u || m.x > 0u) {
-                    c = vec4f(vec3f(.2901961,.1490196,.0784314),c.a);
+                let m = sc_mask_load(cell_rect,chonk_uv(cell_rect,uv));
+                if (m.y&3u) != 1u && m.x != 0u {
+                    c = vec4f(vec3f(.29,.15,.08),c.a);
                 }
             }
         }
     }
-    if (tail.y&3u) == 3u && b.y == 1. {
+    if (tail.y&3u) == 3u && settings.y == 1. {
         c = vec4f(sc_palette(0u).rgb*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);
     }
-    if b.z == 0. || b.y != 1. { return c; }
+    if settings.z == 0. || settings.y != 1. { return c; }
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
     let p = HEAD_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4f(f32(p&255u),f32((p>>8u)&255u),f32((p>>16u)&255u),f32(p>>24u));
