@@ -1,3 +1,4 @@
+const INK = vec3f(.29,.15,.08);
 // Mask bytes: part, region, fl u, fl v. See docs/coat-mask.md.
 fn coat(c: vec4f, cell_rect: vec4f, fuv: vec2f) -> vec4f {
     if sc_palette(14u).y == 1. { return c; }
@@ -137,7 +138,7 @@ fn body_source(r: vec4f, uv: vec2f) -> vec2f {
     // Keep the head, tail, and atlas legs at their original coordinates.
     if region == 2u {
         let n = u32(r.y/CELL.y)*COLS+u32(r.x/CELL.x);
-        let base = f32(CHONK_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))]>>24u)-2.;
+        let base = f32(CHONK_BOUNDS[n]>>24u);
         if grown.y*CELL.y <= base {
             for (var k = 1.; k < 48.; k += 1.) {
                 let q = grown-vec2f(0.,k)/CELL;
@@ -156,33 +157,30 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
     var source = original;
     if warp {
         source = body_source(cell_rect,original);
-        if art_region(cell_rect,original) == 2u { source = original; }
     }
-    if source.x < 0. { return vec4f(0.); }
-    var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
+    var c = vec4f(0.);
+    if source.x >= 0. { c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source); }
     let tail = sc_mask_load(cell_rect,source);
-    // Restore the crisp body stroke at joins, as in the outline revision.
-    // Average leg coverage before shading the stroke; binary mask edges
-    // otherwise cut stair steps into the atlas at knees and paws.
     if warp {
-        var inside = 0.;
-        for (var j = -1; j <= 1; j++) {
-            for (var i = -1; i <= 1; i++) {
-                let m = sc_mask_load(cell_rect,original+vec2f(f32(i),f32(j))/CELL);
-                if m.x > 0u && (m.y&3u) == 2u { inside += 1./9.; }
-            }
-        }
-        c = vec4f(mix(c.rgb,vec3f(.29,.15,.08),smoothstep(0.,.7,1.-abs(2.*inside-1.))),c.a);
-    }
-    if warp && (tail.y&3u) == 1u && all(source == chonk_uv(cell_rect,original)) {
-        for (var j = -1; j <= 1; j++) {
-            for (var i = -1; i <= 1; i++) {
-                let uv = original+vec2f(f32(i),f32(j))/CELL;
-                let m = sc_mask_load(cell_rect,chonk_uv(cell_rect,uv));
-                if (m.y&3u) != 1u && m.x != 0u {
-                    c = vec4f(vec3f(.29,.15,.08),c.a);
+        if (tail.y&3u) == 1u {
+            for (var j = -1; j <= 1; j++) {
+                for (var i = -1; i <= 1; i++) {
+                    let q = body_source(cell_rect,original+vec2f(f32(i),f32(j))/CELL);
+                    if sc_atlas_sample(cell_rect,q).a < .5 {
+                        c = vec4f(INK,c.a);
+                    }
                 }
             }
+        }
+        if art_region(cell_rect,original) == 2u {
+            var leg = coat(sc_atlas_sample(cell_rect,original),cell_rect,original);
+            if sc_mask_load(cell_rect,original).x == 0u { leg = vec4f(INK,leg.a); }
+            for (var j = -1; j <= 1; j++) {
+                let m = sc_mask_load(cell_rect,original+vec2f(0.,f32(j))/CELL);
+                if m.x > 0u && (m.y&3u) == 1u { leg = vec4f(INK,leg.a); }
+            }
+            let a = leg.a+c.a*(1.-leg.a);
+            c = vec4f((leg.rgb*leg.a+c.rgb*c.a*(1.-leg.a))/max(a,.001),a);
         }
     }
     if (tail.y&3u) == 3u && settings.y == 1. {

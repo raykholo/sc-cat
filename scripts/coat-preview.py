@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'bc0db2e4a816f8bcc2b9aca805093f2a1d046ae7ab4a9a329a377ff746d38243'
+COAT_WGSL_SHA256 = '8d126a094e3abd9870f30bf95d05d67fc6dfdfc8f28a1e17aecf6c9daadb89df'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
@@ -68,11 +68,19 @@ def leg_art(x,y,mask_at,atlas_at):
  return art_region(x,y,mask_at)==2
 
 def body_source(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
+ cache=getattr(mask_at,"body",None)
+ key=(x,y)
+ if cache is not None and key in cache: return cache[key]
+ result=body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds)
+ if cache is not None: cache[key]=result
+ return result
+
+def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
  region=art_region(sx,sy,mask_at)
  if region==1: return sx,sy
- if leg_art(sx,sy,mask_at,atlas_at):
-  if sy<=bounds[3]-2:
+ if region==2:
+  if sy<=bounds[3]:
    for k in range(1,48):
     a=mask_at(sx,sy-k)
     if a[0] and a[1]&3==1: return sx,sy-k
@@ -125,6 +133,7 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   return data[p:p+4]
  def mask_at(x,y): return at(mask,x,y)
  mask_at.regions={}
+ mask_at.body={}
  tail_pixels=[(x,y) for y in range(ch) for x in range(cw) if (m:=at(mask,x,y))[0] and m[1]&3==3]
  tail_box=(min(x for x,y in tail_pixels),min(y for x,y in tail_pixels),max(x for x,y in tail_pixels),max(y for x,y in tail_pixels)) if tail_pixels else (0,0,-9,-9)
  result=bytearray(cw*ch*4)
@@ -135,7 +144,6 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
    active=not (amount==0 and size==0) and amount!=.3
    if active:
     sx,sy=body_source(bx,by,cw,ch,mask_at,lambda a,b:at(atlas,a,b),amount,size,body_bounds[n])
-    if leg_art(bx,by,mask_at,lambda a,b:at(atlas,a,b)): sx,sy=bx,by
    p=(y*cw+x)*4
    if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
@@ -146,17 +154,19 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
     alpha=sum(c[3]*weight for c,weight in samples)
     filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
     result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
-   if active:
-    inside=sum(1/9 for j in (-1,0,1) for i in (-1,0,1) if (m:=at(mask,bx+i,by+j))[0] and m[1]&3==2)
-    edge=max(0,min(1,(1-abs(2*inside-1))/.7)); inside=1-edge*edge*(3-2*edge)
-    result[p:p+3]=bytes(round(a*(1-inside)+b*inside) for a,b in zip((73.95,38.25,20.4),result[p:p+3]))
    tail=at(mask,sx,sy)
-   if active and tail[0] and tail[1]&3==1 and (sx,sy)==chonk_source(bx,by,cw,ch,None,amount,size,body_bounds[n]):
-    for j in (-1,0,1):
-     for i in (-1,0,1):
-      tx,ty=chonk_source(bx+i,by+j,cw,ch,None,amount,size,body_bounds[n])
-      m=at(mask,tx,ty)
-      if m[0] and m[1]&3!=1: result[p:p+3]=bytes((74,38,20))
+   if active:
+    if tail[0] and tail[1]&3==1:
+     for j in (-1,0,1):
+      for i in (-1,0,1):
+       tx,ty=body_source(bx+i,by+j,cw,ch,mask_at,None,amount,size,body_bounds[n])
+       if tx<0 or at(atlas,tx,ty)[3]<128: result[p:p+3]=bytes((74,38,20))
+    if art_region(bx,by,mask_at)==2:
+     leg=coat(at(atlas,bx,by),at(mask,bx,by),file)
+     if not at(mask,bx,by)[0]: leg=bytes((74,38,20,leg[3]))
+     if any((m:=at(mask,bx,by+j))[0] and m[1]&3==1 for j in (-1,0,1)): leg=bytes((74,38,20,leg[3]))
+     la=leg[3]/255; ca=result[p+3]/255; alpha=la+ca*(1-la)
+     result[p:p+4]=bytes([round((leg[k]*la+result[p+k]*ca*(1-la))/alpha) if alpha else 0 for k in range(3)]+[round(alpha*255)])
    if tail[0] and tail[1]&3==3 and not (amount==0 and size==0) and file.get('breed')=='persian':
     result[p:p+3]=bytes(round(v*(.45 if math.hypot(sx-x,sy-y)>2 else .9)*255) for v in rgb(file['fur']))
  if file.get('breed') == 'persian' and not (amount==0 and size==0):
