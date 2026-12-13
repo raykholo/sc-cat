@@ -24,9 +24,8 @@ for walk, sit, loaf, groom, stretch, nap, and pounce. These previews do not repl
 
 Breed shape sampling precedes chonk sampling and uses the same region-local
 mask coordinates in every animation. Slot 15.y selects house (0), Persian (1),
-Scottish Fold (2), lion (3), or tiger (4). The old-host sentinel forces house shape. House returns
+or Scottish Fold (2). Unknown IDs use house shape. The old-host sentinel forces house shape. House returns
 the input UV without arithmetic. Persian adds a head ruff, dilates the tail, and shortens the lower muzzle.
-Lion adds a mane and tail tuft; tiger adds tapered stripes.
 Scottish Fold compresses the upper head toward the ear bases and shifts the
 ears forward. Neither warp changes the cell dimensions or ground anchors.
 Slot 15.z is applied by the host as a size multiplier.
@@ -67,7 +66,7 @@ than a proof of numerical equivalence between GPU and CPU implementations.
 The current mirror review corrected three sampling differences: breed coordinates
 now enter chonk without intermediate rounding, atlas filtering precedes coat
 colouring with a nearest mask, and tail shading measures the complete composed
-warp displacement. Tiger stripe phase uses the shader's literal pi approximation.
-Ruff and mane bounds, tail dilation, ear folding, palette fallbacks, and old-host
+warp displacement.
+Persian fur bounds, tail dilation, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.

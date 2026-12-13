@@ -25,14 +25,6 @@ fn coat(c: vec4<f32>, cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec4<f32> {
             }
         }
     }
-    let breed_settings = sc_palette(15u);
-    if breed_settings.z > 0. && breed_settings.y == 4. && (m.x == 1u || m.x == 2u || m.x == 7u) {
-        // Taper towards the belly; narrower bands on the face and legs.
-        let phase = fl.x*6. + sin(fl.y*3.14159)*.32;
-        let width = select(.045,.085,m.y == 1u) * (1.-.65*fl.y);
-        let stripe = 1.-smoothstep(width,width+.018,abs(fract(phase)-.5));
-        paint = vec4<f32>(mix(sc_palette(0u).rgb,sc_palette(1u).rgb,stripe),1.);
-    }
     let weights = vec3<f32>(.2126,.7152,.0722);
     let shade = dot(c.rgb,weights)/max(dot(fb,weights),.001);
     // A bounded highlight range keeps both black and white fur modelled.
@@ -72,7 +64,7 @@ fn breed_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
     let fs = sc_palette(15u);
     if fs.x == 0. && fs.z == 0. { return fuv; }
     let breed = fs.y;
-    if breed != 1. && breed != 2. && breed != 3. { return fuv; }
+    if breed != 1. && breed != 2. { return fuv; }
     let original = sc_mask_load(cell_rect,fuv);
     // Dilate tail coverage in pixel space, never along mask UVs: those UVs
     // reverse at curled tips and split a directional warp into separate strokes.
@@ -82,7 +74,7 @@ fn breed_uv(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec2<f32> {
             for (var x = -3; x <= 3; x++) {
                 let d = vec2<f32>(f32(x),f32(y));
                 let m = sc_mask_load(cell_rect,fuv+d/CELL);
-                if dot(d,d) < distance && m.x > 0u && (m.y&3u) == 3u && (breed == 1. || m.z > 210u) {
+                if dot(d,d) < distance && m.x > 0u && (m.y&3u) == 3u {
                     distance = dot(d,d); tail_source = fuv+d/CELL;
                 }
             }
@@ -126,21 +118,20 @@ fn coat_sample(cell_rect: vec4<f32>, fuv: vec2<f32>) -> vec4<f32> {
     let b = sc_palette(15u);
     var c = coat(sc_atlas_sample(cell_rect,source),cell_rect,source);
     let tail = sc_mask_load(cell_rect,source);
-    if (tail.y&3u) == 3u && (b.y == 1. || (b.y == 3. && tail.z > 210u)) {
-        c = vec4<f32>(select(sc_palette(0u).rgb,sc_palette(6u).rgb,b.y == 3.)*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);
+    if (tail.y&3u) == 3u && b.y == 1. {
+        c = vec4<f32>(sc_palette(0u).rgb*select(.9,.45,length((source-fuv)*CELL)>2.),c.a);
     }
-    if b.z == 0. || (b.y != 1. && b.y != 3.) { return c; }
+    if b.z == 0. || b.y != 1. { return c; }
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
     let p = HEAD_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4<f32>(f32(p&255u),f32((p>>8u)&255u),f32((p>>16u)&255u),f32(p>>24u));
     if box.z <= box.x { return c; }
-    let lion = b.y == 3.;
     let center = (box.xy+box.zw)*.5+vec2<f32>(-3.,12.);
-    let frad = (box.zw-box.xy)*select(vec2<f32>(.68,.65),vec2<f32>(.72,.73),lion);
+    let frad = (box.zw-box.xy)*vec2<f32>(.68,.65);
     let q = (fuv*CELL-center)/frad;
     let d = length(q)/(1.+.035*cos(10.*atan2(q.y,q.x)));
     let a = 1.-smoothstep(.96,1.02,d);
     let fur = sc_palette(0u).rgb;
-    let color = select(mix(fur*1.04,fur*.45,smoothstep(.94,1.02,d)),mix(fur*.88,sc_palette(6u).rgb,smoothstep(.55,.94,d)),lion);
+    let color = mix(fur*1.04,fur*.45,smoothstep(.94,1.02,d));
     return vec4<f32>(mix(color,c.rgb,c.a),c.a+a*(1.-c.a));
 }

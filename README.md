@@ -72,16 +72,9 @@ and [maximum chonk](media/chonk-max.gif).
 | ![Persian](docs/img/persian.png) | ![Scottish Fold](docs/img/scottish-fold.png) |
 | [Animation](media/breed-persian.gif) | [Animation](media/breed-scottish-fold.gif) |
 
-| Lion: mane and tail tuft | Tiger: bold stripes |
-|---|---|
-| ![Lion](docs/img/lion.png) | ![Tiger](docs/img/tiger.png) |
-| [Animation](media/bigcat-lion.gif) | [Animation](media/bigcat-tiger.gif) |
-
-All five breeds, including the house cat, support chonk. The lion and tiger
-presets use a 1.6× size multiplier; chonk changes body shape independently of size.
-
 Plugin hosts set palette slot 15 to `(chonk, breed ID, size multiplier, 0)`.
-Breed IDs are house 0, Persian 1, Scottish Fold 2, lion 3, and tiger 4.
+Breed IDs are house 0, Persian 1, and Scottish Fold 2.
+Unknown breed IDs use the house shape.
 Use chonk 0–1 and size 0.5–2; send size 1 for a regular house cat, including a
 lean one. The overlay's separate **Size** setting is 0.25–1.5 (default 0.66),
 and multiplies the coat size. Both animated and still overlays use these inputs.

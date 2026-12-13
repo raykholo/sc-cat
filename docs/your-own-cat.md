@@ -17,13 +17,11 @@ These examples are starting points. The drawing keeps its shape and shading, so 
 ## Breed, size, and chonk
 
 The optional `breed` field accepts exactly `"house"`, `"persian"`,
-`"scottish-fold"`, `"lion"`, or `"tiger"`. Omit it for the house cat.
-Persian adds long fur and a fluffy tail; Scottish Fold folds the ears;
-lion adds a mane and tail tuft; tiger adds bold stripes.
+or `"scottish-fold"`. Omit it for the house cat.
+Persian adds long fur and a fluffy tail; Scottish Fold folds the ears.
 
 The optional top-level `size` is a number from 0.5 to 2.0, inclusive.
-Omitting it gives a multiplier of 1.0. The shipped lion and tiger coats
-explicitly use 1.6; choosing a breed name alone does not select a larger size.
+Omitting it gives a multiplier of 1.0. Choosing a breed name alone does not select a larger size.
 This is separate from each marking's `size`, which remains 0.05–1.
 
 Use the chonk slider in **Preferences > Cat** for lean (0), original (0.3),
@@ -113,53 +111,5 @@ optional additions to the same format.
   "markings": [],
   "breed": "scottish-fold",
   "size": 1.0
-}
-```
-
-### Lion
-
-![Lion](img/lion.png)
-
-[See the animation](../media/bigcat-lion.gif).
-
-```json
-{
-  "solidcat_coat": 1,
-  "name": "Lion",
-  "fur": "#cf9c52",
-  "stripes": null,
-  "belly": "#f8ecd7",
-  "paws": "#f8ecd7",
-  "blaze": "#fff3df",
-  "eyes": "#8fd06a",
-  "tail_tip": "#654022",
-  "ear_inner": "#f2a3a3",
-  "markings": [],
-  "breed": "lion",
-  "size": 1.6
-}
-```
-
-### Tiger
-
-![Tiger](img/tiger.png)
-
-[See the animation](../media/bigcat-tiger.gif).
-
-```json
-{
-  "solidcat_coat": 1,
-  "name": "Tiger",
-  "fur": "#ee8624",
-  "stripes": "#30251d",
-  "belly": "#f8ecd7",
-  "paws": "#f8ecd7",
-  "blaze": "#fff3df",
-  "eyes": "#8fd06a",
-  "tail_tip": "#17130f",
-  "ear_inner": "#f2a3a3",
-  "markings": [],
-  "breed": "tiger",
-  "size": 1.6
 }
 ```

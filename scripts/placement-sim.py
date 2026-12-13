@@ -10,7 +10,7 @@ from pathlib import Path
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--chonk', type=float, choices=(0, .3, 1), default=.3)
-parser.add_argument("--breed", choices=("house","persian","scottish-fold","lion","tiger"), default="house")
+parser.add_argument("--breed", choices=("house","persian","scottish-fold"), default="house")
 parser.add_argument('--size', type=float, default=1.0)
 args = parser.parse_args()
 chonk = args.chonk

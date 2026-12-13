@@ -16,7 +16,7 @@ cw, ch = layout['cell_px']
 animations = {a['name']: a for a in layout['animations']}
 scratch = ROOT/'.lane/breeds'
 scratch.mkdir(parents=True, exist_ok=True)
-for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
+for breed in ('persian', 'scottish-fold'):
     coat = p.check.load(ROOT/f'coats/{breed}.json')
     p.render(coat, ROOT/f'docs/img/{breed}.png')
     frames = []
@@ -30,18 +30,18 @@ for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
                 p.image.write(path, cw, ch, pixels)
                 frames.extend(['-delay', str(round(100/a['fps'])), str(path)])
     subprocess.run(['magick', *frames, '-background', '#eef1f4',
-                    '-alpha', 'remove', '-resize', '160%' if breed in ('lion','tiger') else '100%', '-loop', '0',
-                    str(ROOT/f"media/{'bigcat' if breed in ('lion','tiger') else 'breed'}-{breed}.gif")], check=True)
+                    '-alpha', 'remove', '-resize', '100%', '-loop', '0',
+                    str(ROOT/f"media/breed-{breed}.gif")], check=True)
     print(f'{breed}: still and animated chonk 0/0.3/1 previews', flush=True)
 
 # Baseline is the last breed implementation, pinned for reproducible review.
 # Each sheet has the original five poses on the left and the revised poses on the right.
 review = ROOT/'media/review'
 review.mkdir(parents=True, exist_ok=True)
-for breed in ('persian', 'scottish-fold', 'lion', 'tiger'):
+for breed in ('persian', 'scottish-fold'):
     before = scratch/f'{breed}-before.png'
     before.write_bytes(subprocess.check_output(
-        ['git', 'show', f'{"26ec87f" if breed in ("lion","persian") else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
+        ['git', 'show', f'{"26ec87f" if breed == "persian" else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)

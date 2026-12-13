@@ -8,7 +8,7 @@ from pathlib import Path
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--chonk', type=float, choices=(0, .3, 1), default=.3)
-parser.add_argument("--breed", choices=("house","persian","scottish-fold","lion","tiger"), default="house")
+parser.add_argument("--breed", choices=("house","persian","scottish-fold"), default="house")
 parser.add_argument('--size', type=float, default=1.0)
 args = parser.parse_args()
 chonk = args.chonk
@@ -87,7 +87,7 @@ for setting in (.25, .66, 1.5):
             assert abs(aw[0]-facing*(anchor[0]-85)*k-centre) < 1e-9
 print(f'agent placement: {count} frames passed; reach 157, tap 158, leap 38, still 44; hand-back x continuous')
 
-# Rotated/stretched quads must contain every cell corner, including big cats.
+# Rotated/stretched quads must contain every cell corner.
 assert 'let side = 2.0*r;' in (ROOT/'src/cat-act.wgsl').read_text()
 for setting in (.25, .66, 1.5):
     k = setting*args.size

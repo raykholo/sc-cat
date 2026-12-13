@@ -37,7 +37,10 @@ def load(path):
    if k in d: raise ValueError(k+': duplicate key')
    d[k]=v
   return d
- v=json.loads(data,object_pairs_hook=pairs); validate(v,SCHEMA); return v
+ v=json.loads(data,object_pairs_hook=pairs)
+ if isinstance(v, dict) and isinstance(v.get('breed'), str) and v['breed'] not in SCHEMA['properties']['breed']['enum']:
+  v['breed'] = 'house'
+ validate(v,SCHEMA); return v
 if __name__=='__main__':
  try:
   for p in sys.argv[1:]: load(p)

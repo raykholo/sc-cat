@@ -10,8 +10,8 @@ Return one UTF-8 JSON file named my-cat.json, at most 8 KiB. Use the required fi
 - stripes, blaze, tail_tip: #rrggbb or null. Null stripes and tail tip use fur. Null blaze leaves the usual belly-coloured muzzle. Blaze paints a stripe up the face between the eyes.
 - markings: zero to three objects, each with exactly shape, region, at, size, and colour. Shape is patch (soft round blob) or band (stripe across the region). Region is head, body, legs, or tail. At is [u,v], each 0–1: u runs from nose/front to back and v runs from top to bottom in that region. Size is 0.05–1; bands use that width along u. Colour is #rrggbb. Markings cover fur and stripes below outlines and facial details. They appear the same on both sides; do not promise separate left and right markings.
 
-- breed (optional): exactly house, persian, scottish-fold, lion, or tiger. Omit it for house. Persian has long fur and a fluffy tail; Scottish Fold has folded ears; lion has a mane and tail tuft; tiger has bold stripes.
-- size (optional): a number from 0.5 to 2.0, inclusive; omit it for 1.0. The shipped lion and tiger presets use 1.6 explicitly. A breed name alone does not increase size. This top-level field is separate from marking size.
+- breed (optional): exactly house, persian, or scottish-fold. Omit it for house. Persian has long fur and a fluffy tail; Scottish Fold has folded ears.
+- size (optional): a number from 0.5 to 2.0, inclusive; omit it for 1.0. A breed name alone does not increase size. This top-level field is separate from marking size.
 
 Chonk is set with the slider in Preferences > Cat, not a JSON field. Every breed
 supports 0–1 chonk, with the original shape at 0.3. Breed shaping combines with
