@@ -7,10 +7,10 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = '741c1fb94d0d52399f80c740fa241998b108ee572f726831657c0e27f53a7b6c'
+COAT_WGSL_SHA256 = 'bbb56e7d54461f00e5b4f004578ec6b28fbfedcd89096356c9b0b10a441ab9d3'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
-head_bounds=json.loads((ROOT/'src/head-bounds.json').read_text())
+persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
 KEYS=['fur','stripes','belly','paws','blaze','eyes','tail_tip','ear_inner']
 def rgb(s): return [int(s[i:i+2],16)/255 for i in (1,3,5)]
 def coat(c,m,file):
@@ -31,12 +31,15 @@ def coat(c,m,file):
   t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
  weights=[.2126,.7152,.0722]; shade=sum(a/255*b for a,b in zip(c,weights))/max(sum(a*b for a,b in zip(base,weights)),.001)
  if file['stripes'] is None and (part<=5 or part==7):
-  return bytes([round(a*(encoded >> 2)/63*255) for a in target]+[c[3]])
+  light=(encoded >> 2)/63
+  if file.get('breed')=='persian': light=1+(max(light,.75)-1)*.35
+  return bytes([round(a*light*255) for a in target]+[c[3]])
  return bytes([round(max(.008,min(.98,(a*.88+.025)*shade))*255) for a in target]+[c[3]])
 def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  if amount==0 and size==0: amount=.3
  amount=max(0,min(1,amount))
  if amount==.3: return x,y
+ if getattr(mask_at,'persian',False) and mask_at(x,y)[1]&3==3: return x,y
  strength=(amount-.3)/(.7 if amount>.3 else .3)
  x0,y0,x1,y1=bounds
  y1=min(y1,155)
@@ -68,16 +71,10 @@ def body_source(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
   return -1,-1
  return x,y
 
-def breed_source(x,y,cw,ch,mask_at,breed,tail_box=None):
+def breed_source(x,y,cw,ch,mask_at,breed):
  if breed not in ('persian','scottish-fold'): return x,y
+ if breed!='scottish-fold': return x,y
  original=mask_at(x,y)
- if breed!='scottish-fold' and original[0]==0 and (tail_box is None or tail_box[0]-3<=x<=tail_box[2]+3 and tail_box[1]-3<=y<=tail_box[3]+3):
-  distance=10; source=(x,y)
-  for j in range(-3,4):
-   for i in range(-3,4):
-    m=mask_at(x+i,y+j); d=i*i+j*j
-    if d<=9 and d<distance and m[0]>0 and m[1]&3==3: distance=d; source=(x+i,y+j)
-  if distance<10: return source
  near=original; offset=(0,0); best=100
  for j in (-1,0,1):
   for i in (-1,0,1):
@@ -89,11 +86,7 @@ def breed_source(x,y,cw,ch,mask_at,breed,tail_box=None):
  region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
  def smooth(a,b,x):
   t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
- if breed=='scottish-fold':
-  if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
-  return x,y
- if region==1: return x,y+(v-.5)*.05*ch
- if region==2: return x,y
+ if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
  return x,y
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
@@ -106,17 +99,17 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
- tail_pixels=[(x,y) for y in range(ch) for x in range(cw) if (m:=at(mask,x,y))[0] and m[1]&3==3]
- tail_box=(min(x for x,y in tail_pixels),min(y for x,y in tail_pixels),max(x for x,y in tail_pixels),max(y for x,y in tail_pixels)) if tail_pixels else (0,0,-9,-9)
+ def mask_at(a,b): return at(mask,a,b)
+ mask_at.persian=file.get('breed')=='persian'
  result=bytearray(cw*ch*4)
  for y in range(ch):
   for x in range(cw):
-   bx,by=breed_source(x,y,cw,ch,lambda a,b:at(mask,a,b),file.get("breed","house") if not (amount==0 and size==0) else "house",tail_box)
-   sx,sy=chonk_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),amount,size,body_bounds[n])
+   bx,by=breed_source(x,y,cw,ch,mask_at,file.get("breed","house") if not (amount==0 and size==0) else "house")
+   sx,sy=chonk_source(bx,by,cw,ch,mask_at,amount,size,body_bounds[n])
    active=not (amount==0 and size==0) and amount!=.3
    if active:
-    sx,sy=body_source(bx,by,cw,ch,lambda a,b:at(mask,a,b),lambda a,b:at(atlas,a,b),amount,size,body_bounds[n])
-    if leg_art(bx,by,lambda a,b:at(mask,a,b),lambda a,b:at(atlas,a,b)): sx,sy=bx,by
+    sx,sy=body_source(bx,by,cw,ch,mask_at,lambda a,b:at(atlas,a,b),amount,size,body_bounds[n])
+    if leg_art(bx,by,mask_at,lambda a,b:at(atlas,a,b)): sx,sy=bx,by
    p=(y*cw+x)*4
    if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
@@ -128,37 +121,55 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
     filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
     result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
    tail=at(mask,sx,sy)
-   if active and tail[0] and (tail[1]&3==2 or (amount>.3 and tail[1]&3==1 and (sx,sy)==chonk_source(bx,by,cw,ch,None,amount,size,body_bounds[n]))):
+   if active and tail[0] and (tail[1]&3==2 or (amount>.3 and tail[1]&3==1 and (sx,sy)==chonk_source(bx,by,cw,ch,mask_at,amount,size,body_bounds[n]))):
     for j in (-1,0,1):
      for i in (-1,0,1):
-      tx,ty=chonk_source(bx+i,by+j,cw,ch,None,amount,size,body_bounds[n])
+      tx,ty=chonk_source(bx+i,by+j,cw,ch,mask_at,amount,size,body_bounds[n])
       m=at(mask,bx+i,by+j) if tail[1]&3==2 else at(mask,tx,ty)
       if (not m[0] or m[1]&3!=tail[1]&3) and (tail[1]&3==2 or m[0]): result[p:p+3]=bytes((74,38,20))
  if file.get('breed') == 'persian' and not (amount==0 and size==0):
-  x0,y0,x1,y1=head_bounds[n]
-  if x1>x0:
-   cx,cy=(x0+x1)*.5,(y0+y1)*.5
-   rx,ry=(x1-x0)*.65,(y1-y0)*.53
-   fur=rgb(file['fur']); ink=[74/255,38/255,20/255]
-   for y in range(ch):
-    for x in range(cw):
-     qx,qy=(x-cx)/rx,(y-cy)/ry
-     d=min(math.hypot(qx,qy/1.25)-1,math.hypot((abs(qx)-.70)/.30,(qy+.72)/.38)-1)
-     p=(y*cw+x)*4
-     if x0-12<=x<=x1+18 and y0-12<=y<=y1: result[p:p+4]=bytes(4)
-     if d>0: continue
-     color=fur
-     if d>-.09: color=ink
-     eye=math.hypot((abs(qx)-.43)/.235,(qy+.08)/.28)
-     if eye<1: color=ink
-     if eye<.79: color=rgb(file['eyes'])
-     if eye<.43: color=ink
-     if math.hypot(qx,qy-.12)<.1: color=rgb(file['ear_inner'])
-     result[p:p+4]=bytes([round(v*255) for v in color]+[255])
+  persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at)
  return result
 
-def fur_outline(x,y,cx,cy,rx,ry):
- return math.hypot((x-cx)/max(1,rx),(y-cy)/max(1,ry))
+def over(rgb,a,under):
+ ua=under[3]/255; alpha=a+ua*(1-a)
+ return bytes([round((rgb[k]*255*a+under[k]*ua*(1-a))/max(alpha,.001)) for k in range(3)]+[round(alpha*255)])
+
+def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
+ """Mirror of persian() in src/coat.wgsl."""
+ cw,ch=layout['cell_px']; cols=layout['columns']
+ first=next(a['first'] for a in layout['animations'] if a['name']=='persian_head')
+ fur=[v*.95 for v in rgb(file['fur'])]; ink=[74/255,38/255,20/255]
+ head=persian_heads[n]
+ cells={}
+ for y in range(ch):
+  for x in range(cw):
+   if leg_art(x,y,mask_at,lambda a,b:at(atlas,a,b)): continue
+   m=at(mask,*chonk_source(x,y,cw,ch,mask_at,amount,size,body_bounds[n]))
+   p=(y*cw+x)*4
+   out=bytes(result[p:p+4])
+   if head:
+    hx,hy,turn,scale,eyes=head
+    dx,dy=x-hx,y-hy; c,s=math.cos(turn*math.tau/64),math.sin(turn*math.tau/64)
+    px,py=(dx*c+dy*s)*128/scale,(dy*c-dx*s)*128/scale
+    if (m[0]==0 or m[1]&3==0) and math.hypot(px-1,py+9)<40: out=bytes(4)
+   if m[0]==0 and m[2]>0:
+    e=3-m[2]/32; t=max(0,min(1,e+1.5))
+    out=over([a*(1-t)+b*t for a,b in zip(fur,ink)],max(0,min(1,1.5-e)),out)
+   if head:
+    qx,qy=px+127.5,py+55.2
+    if 0<=qx<=cw-1 and 0<=qy<=ch-1:
+     cell=first+eyes; ox,oy=cell%cols*cw,cell//cols*ch
+     def read(data,i,j):
+      q=((oy+min(j,ch-1))*w+ox+min(i,cw-1))*4; return data[q:q+4]
+     ix,iy=int(qx),int(qy); fx,fy=qx-ix,qy-iy
+     taps=[(read(atlas,ix+i,iy+j),a*b) for i,a in ((0,1-fx),(1,fx)) for j,b in ((0,1-fy),(1,fy))]
+     alpha=sum(c_[3]*g for c_,g in taps)
+     if alpha>0:
+      col=bytes([round(sum(c_[k]*c_[3]*g for c_,g in taps)/alpha) for k in range(3)]+[round(alpha)])
+      col=coat(col,read(mask,round(qx),round(qy)),file)
+      out=over([v/255 for v in col[:3]],col[3]/255,out)
+   result[p:p+4]=out
 
 def render(file,out,amount=.3):
  w,h,atlas=image.read(ROOT/'src/cat-atlas.png'); mw,mh,mask=image.read(ROOT/'src/cat-mask.png'); assert (mw,mh)==(w,h)

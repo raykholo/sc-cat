@@ -9,6 +9,11 @@ RGBA bytes mean:
 - B: local u, 0–255, front to back.
 - A: local v, 0–255, top to bottom. This is data even when zero.
 
+An untouched texel (R = 0) near the body or tail also carries the edge of the
+Persian's long fur in B: 0 is far from it; otherwise the signed distance beyond
+the fluffy edge is `3 - B/32` atlas pixels, and G is 1 for body fur or 3 for
+tail fur. Only the Persian reads them; its tail is not warped by chonk.
+
 The second render uses the same drawing calls, transforms, and clipping. It disables antialiasing and renders outlines as untouched. Each visible region's bounding box supplies its local coordinates; the cat faces right, so u increases leftward. The curved blaze is drawn in the head geometry before the muzzle and facial details, following every head transform. Tail tips are selected within their region. Props and highlights stay untouched. `python3 art/make_cat.py .lane --mask-only` generates only the mask; the ordinary art generation also writes it. Never regenerate the shipped colour atlas merely to update a mask.
 
 The default coat bypasses all arithmetic. Coats with stripes retain the original colour scaling. Coats without stripes multiply the coat colour by the stripe-free form lightness stored in G. A second colour render with stripe ink removed supplies this lightness, including the underlying gradients, and shadows. White highlights therefore reach the coat colour, while shadows retain relative form shading. For coats with stripes, highlights are bounded below pure white, with a small lift for black fur. Markings use a smooth edge in local coordinates; band width is measured along u. The CPU mirror is `coat()` in `scripts/coat-preview.py`.
@@ -25,7 +30,11 @@ for walk, sit, loaf, groom, stretch, nap, and pounce. These previews do not repl
 Breed shape sampling precedes chonk sampling and uses the same region-local
 mask coordinates in every animation. Slot 15.y selects house (0), Persian (1),
 or Scottish Fold (2). Unknown IDs use house shape. The old-host sentinel forces house shape. House returns
-the input UV without arithmetic. Persian adds a head ruff, dilates the tail, and shortens the lower muzzle.
+the input UV without arithmetic. The Persian has no warp. After sampling, its fur edge
+is drawn round the body and tail from the mask, and its frontal head and ruff
+(atlas cells `persian_head`: eyes open, half, shut, mouth open) replace the
+house head. `scripts/chonk-bounds.py` derives each cell's head position, turn,
+size and eyes from the drawing (`head_anchors()` in `art/make_cat.py`).
 Scottish Fold compresses the upper head toward the ear bases and shifts the
 ears forward. Neither warp changes the cell dimensions or ground anchors.
 Slot 15.z is applied by the host as a size multiplier.
@@ -67,6 +76,6 @@ The current mirror review corrected three sampling differences: breed coordinate
 now enter chonk without intermediate rounding, atlas filtering precedes coat
 colouring with a nearest mask, and tail shading measures the complete composed
 warp displacement.
-Persian fur bounds, tail dilation, ear folding, palette fallbacks, and old-host
+The Persian fur edge and head placement, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.

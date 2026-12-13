@@ -31,7 +31,10 @@ fn coat(c: vec4f, cell_rect: vec4f, fuv: vec2f) -> vec4f {
     // A bounded highlight range keeps both black and white fur modelled.
     let rgb = clamp((paint.rgb*.88+vec3f(.025))*shade,vec3f(.008),vec3f(.98));
     if sc_palette(1u).a == 0. && (m.x <= 5u || m.x == 7u) {
-        return vec4f(paint.rgb * (f32(raw.y >> 2u)/63.), c.a);
+        var light = f32(raw.y >> 2u)/63.;
+        // The Persian's long coat takes a softer shade.
+        if sc_palette(15u).y == 1. { light = mix(1.,max(light,.75),.35); }
+        return vec4f(paint.rgb * light, c.a);
     }
     return vec4f(rgb,c.a);
 }
@@ -41,6 +44,8 @@ fn chonk_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     var amount = clamp(fs.x, 0., 1.);
     if fs.x == 0. && fs.z == 0. { amount = .3; }
     if amount == .3 { return fuv; }
+    // The Persian's thick tail keeps its shape.
+    if fs.y == 1. && (sc_mask_load(cell_rect,fuv).y&3u) == 3u { return fuv; }
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
     let packed = CHONK_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
     let box = vec4f(f32(packed & 255u),f32((packed>>8u)&255u),f32((packed>>16u)&255u),f32(packed>>24u));
@@ -65,23 +70,8 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     let fs = sc_palette(15u);
     if fs.x == 0. && fs.z == 0. { return fuv; }
     let breed = fs.y;
-    if breed != 1. && breed != 2. { return fuv; }
+    if breed != 2. { return fuv; }
     let original = sc_mask_load(cell_rect,fuv);
-    // Dilate tail coverage in pixel space, never along mask UVs: those UVs
-    // reverse at curled tips and split a directional warp into separate strokes.
-    if breed != 2. && original.x == 0u {
-        var distance = 9.1; var tail_source = fuv;
-        for (var y = -3; y <= 3; y++) {
-            for (var x = -3; x <= 3; x++) {
-                let d = vec2f(f32(x),f32(y));
-                let m = sc_mask_load(cell_rect,fuv+d/CELL);
-                if dot(d,d) < distance && m.x > 0u && (m.y&3u) == 3u {
-                    distance = dot(d,d); tail_source = fuv+d/CELL;
-                }
-            }
-        }
-        if distance < 9.1 { return tail_source; }
-    }
     var near = original;
     var offset = vec2f(0.);
     var best = 100.;
@@ -98,14 +88,11 @@ fn breed_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     if best == 100. { return fuv; }
     let region = near.y & 3u;
     let fl = vec2f(near.zw)/255. + vec2f(offset.x/.24,-offset.y/.32);
-    if breed == 2. {
-        // Compress the upper head into a forward, downward ear fold.
-        if region == 0u && fl.y < .46 {
-            return fuv + vec2f(0., -.11*(1.-smoothstep(0.,.46,fl.y)));
-        }
-        return fuv;
+    // Compress the upper head into a forward, downward ear fold.
+    if region == 0u && fl.y < .46 {
+        return fuv + vec2f(0., -.11*(1.-smoothstep(0.,.46,fl.y)));
     }
-    return fuv + select(vec2f(0.),vec2f(0.,(fl.y-.5)*.05),region == 1u);
+    return fuv;
 }
 // Only the torso is deformed. Leg coverage includes the atlas stroke's
 // unlabelled antialiased fringe; its colour always comes from the atlas.
@@ -166,23 +153,34 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
         }
     }
     if settings.z == 0. || settings.y != 1. { return c; }
+    return persian(c,cell_rect,fuv);
+}
+// The Persian: fur standing off the body and tail (baked into the mask's blue byte), then the
+// frontal head and ruff from their own cells in place of the house head.
+fn persian(c: vec4f, cell_rect: vec4f, fuv: vec2f) -> vec4f {
+    if leg_art(cell_rect,fuv) { return c; }
+    let m = sc_mask_load(cell_rect,chonk_uv(cell_rect,fuv));
+    var out = c;
     let n = u32(cell_rect.y/CELL.y)*COLS+u32(cell_rect.x/CELL.x);
-    let p = HEAD_BOUNDS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
-    let box = vec4f(f32(p&255u),f32((p>>8u)&255u),f32((p>>16u)&255u),f32(p>>24u));
-    // One filled silhouette joins the low ears, round cheeks and chest ruff.
-    let q = (fuv*CELL-(box.xy+box.zw)*.5)/((box.zw-box.xy)*vec2f(.65,.53));
-    let head = length(q/vec2f(1.,1.25))-1.;
-    let ear = length((vec2f(abs(q.x),q.y)-vec2f(.70,-.72))/vec2f(.30,.38))-1.;
-    let d = min(head,ear);
-    let fur = sc_palette(0u).rgb;
-    // Erase the profile drawing, including its whiskers and ear fringe.
-    if all(fuv*CELL >= box.xy-vec2f(12.,12.)) && all(fuv*CELL <= box.zw+vec2f(18.,0.)) { c = vec4f(0.); }
-    if d > 0. { return c; }
-    var color = fur;
-    if d > -.09 { color = INK; }
-    let eye = length((vec2f(abs(q.x),q.y)-vec2f(.43,-.08))/vec2f(.235,.28));
-    if eye < 1. { color = select(INK,sc_palette(5u).rgb,eye > .43 && eye < .79); }
-    // A tiny high nose leaves full, flat cheeks.
-    if length(q-vec2f(0.,.12))<.1 { color = sc_palette(7u).rgb; }
-    return vec4f(color,1.);
+    let h = PERSIAN_HEADS[min(n,u32(CHONK_BOUNDS_COUNT-1))];
+    let d = fuv*CELL-vec2f(f32(h&255u),f32((h>>8u)&255u));
+    let turn = f32((h>>16u)&63u)*.0981748;
+    let k = vec2f(cos(turn),sin(turn));
+    let p = vec2f(dot(d,k),d.y*k.x-d.x*k.y)*128./f32(max((h>>22u)&255u,1u));
+    // Clear the house head, its ears and whiskers; the fur edge then closes the outline.
+    if h != 0u && (m.x == 0u || (m.y&3u) == 0u) && length(p-vec2f(1.,-9.)) < 40. { out = vec4f(0.); }
+    if m.x == 0u && m.z > 0u {
+        let e = 3.-f32(m.z)/32.;
+        out = over(mix(sc_palette(0u).rgb*.95,INK,clamp(e+1.5,0.,1.)),clamp(1.5-e,0.,1.),out);
+    }
+    if h == 0u { return out; }
+    let q = (p+vec2f(127.5,55.2))/CELL;
+    if any(q < vec2f(0.)) || any(q > vec2f(1.)) { return out; }
+    let head = cell(u32(PERSIAN_HEAD.x)+(h>>30u));
+    let t = coat(sc_atlas_sample(head,q),head,q);
+    return over(t.rgb,t.a,out);
+}
+fn over(rgb: vec3f, a: f32, under: vec4f) -> vec4f {
+    let alpha = a+under.a*(1.-a);
+    return vec4f((rgb*a+under.rgb*under.a*(1.-a))/max(alpha,.001),alpha);
 }

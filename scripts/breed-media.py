@@ -41,12 +41,12 @@ review.mkdir(parents=True, exist_ok=True)
 for breed in ('persian', 'scottish-fold'):
     before = scratch/f'{breed}-before.png'
     before.write_bytes(subprocess.check_output(
-        ['git', 'show', f'{"9eac473" if breed == "persian" else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
+        ['git', 'show', f'{"af2f076" if breed == "persian" else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)
 
 # Sit and walk head details, nearest-neighbour enlargement for outline review.
-subprocess.run(['magick', str(scratch/'persian-before.png'), '-crop', '510x110+0+0', '+repage', str(scratch/'heads-before.png')], check=True)
-subprocess.run(['magick', str(ROOT/'docs/img/persian.png'), '-crop', '510x110+0+0', '+repage', str(scratch/'heads-after.png')], check=True)
+subprocess.run(['magick', str(scratch/'persian-before.png'), '-crop', '510x165+0+0', '+repage', str(scratch/'heads-before.png')], check=True)
+subprocess.run(['magick', str(ROOT/'docs/img/persian.png'), '-crop', '510x165+0+0', '+repage', str(scratch/'heads-after.png')], check=True)
 subprocess.run(['magick', str(scratch/'heads-before.png'), str(scratch/'heads-after.png'), '-append', '-filter', 'point', '-resize', '300%', str(review/'persian-face-zoom.png')], check=True)
