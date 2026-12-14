@@ -65,7 +65,6 @@ def failures(names, poses, amounts):
 
 class OutlineTests(unittest.TestCase):
     # Known faults, each fixed by its own change; remove the marker with the fix (an unexpected pass fails).
-    @unittest.expectedFailure
     def test_lean_house_cat_sits_in_one_piece(self):
         found = failures(('default', 'tuxedo', 'calico'), ('sit', 'loaf', 'groom'), (0,))
         self.assertFalse(found, '\n'+'\n'.join(found))

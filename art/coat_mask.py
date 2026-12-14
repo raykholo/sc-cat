@@ -106,6 +106,8 @@ def render(art,out):
    return call
   setattr(art,name,wrap(original,region))
  cw,ch=art.LAYOUT['cell_px']; w,h=art.LAYOUT['size_px']; atlas=bytearray(w*h*4)
+ _,_,colour_atlas=image.read(Path(__file__).resolve().parents[1]/'src/cat-atlas.png')
+ outlines={}
  colours={art.FUR_TOP:1,art.FUR_BOT:1,art.FUR_FAR:1,art.LEG_TOP:1,art.LEG_BOT:1,art.STRIPE:2,art.WHITE:3,art.WHITE_FAR:3,art.EYE:6,art.PERSIAN_EYE:6,art.PERSIAN_LOCK:1,art.PINK:8}
  try:
   for n,(name,i) in enumerate(art.frame_list()):
@@ -141,7 +143,7 @@ def render(art,out):
    for y in range(ch):
     for x in range(cw):
      p=(y*cw+x)*3; part,reg=raw[p:p+2]
-     if part:
+     if 1<=part<=8:
       b=boxes.setdefault(reg,[x,y,x,y]); b[0]=min(b[0],x); b[1]=min(b[1],y); b[2]=max(b[2],x); b[3]=max(b[3],y)
    for y in range(ch):
     for x in range(cw):
@@ -149,6 +151,20 @@ def render(art,out):
      # Under a leg, note that the body goes on beneath: part + 16, or green bit 7 where unpainted.
      under=body[y*cw+x]>127
      dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
+     # Keep the colour-label render unchanged: encoding ink in its red
+     # channel would blend into painted edge labels during rasterization.
+     if not part and colour_atlas[dest+3]:
+      owner=reg
+      if not owner:
+       candidates=[]
+       for dy in range(-4,5):
+        for dx in range(-4,5):
+         xx,yy=x+dx,y+dy
+         if 0<=xx<cw and 0<=yy<ch:
+          t=(yy*cw+xx)*3
+          if raw[t]: candidates.append((dx*dx+dy*dy,dy,dx,t))
+       if candidates: owner=raw[min(candidates)[3]+1]
+      outlines[dest]=owner
      if not 1<=part<=8 or reg not in boxes:
       if under: atlas[dest+1]=128
       continue
@@ -160,6 +176,9 @@ def render(art,out):
    print('mask',n,name,flush=True)
   fluff(art,atlas,w,Path(out))
   ring(art,atlas,w)
+  for dest,reg in outlines.items():
+   atlas[dest]=9
+   atlas[dest+1]=(atlas[dest+1]&252)|(3 if atlas[dest+1]&3==3 else reg)
   image.write(Path(out)/'cat-mask.png',w,h,atlas)
  finally:
   for name,fn in originals.items(): setattr(art,name,fn)
