@@ -30,13 +30,6 @@ for pose, coats, amounts, scale, output in (
                 for n in range(a['first'], a['first']+a['frames']):
                     raw = p.frame(coat, n, w, atlas, mask, layout, amount)
                     p.image.write(scratch/f'{name}-{check}-{n}.png', cw, ch, raw)
-        if pose == 'walk' and i == 0:
-            for amount_check in (0, .3, 1):
-                for check in ('walk', 'run', 'look_up'):
-                    a = animations[check]
-                    for n in range(a['first'], a['first']+a['frames']):
-                        raw = p.frame(coat, n, w, atlas, mask, layout, amount_check)
-                        p.image.write(scratch/f'persian-{amount_check}-{check}-{n}.png', cw, ch, raw)
         path = scratch/f'{pose}-{i}.png'
         p.image.write(path, cw, ch, p.frame(coat, animations[pose]['first'], w, atlas, mask, layout, amount))
         paths.append(str(path))
