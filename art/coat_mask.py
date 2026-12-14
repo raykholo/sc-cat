@@ -10,8 +10,7 @@ BODY_FLUFF, TAIL_FLUFF = (4.0, 3.5, 13.0), (7.5, 4.5, 15.0)
 
 def fluff(art,mask,w,out):
     """Blue byte of an untouched texel (R = 0): 0 is far from the Persian's fur; otherwise the signed
-    distance beyond its fluffy edge is 3 - B/32 px.  Lines next to legs and between body and tail stay."""
-    _,_,pixels=image.read(Path(__file__).resolve().parents[1]/'src/cat-atlas.png')
+    distance beyond its fluffy edge is 3 - B/32 px.  Leg lines stay; body and tail fur form one continuous outline."""
     cw,ch=art.LAYOUT['cell_px']; cols=art.LAYOUT['columns']
     reach=int(sum(TAIL_FLUFF[:2]))+3
     ring=sorted((math.hypot(i,j),i,j) for i in range(-reach,reach+1) for j in range(-reach,reach+1) if i or j)
@@ -22,7 +21,7 @@ def fluff(art,mask,w,out):
             if not (0<=x<cw and 0<=y<ch): return None
             q=((oy+y)*w+ox+x)*4
             # The body goes on beneath the legs: grow the fur from its whole outline.
-            if mask[q]>15: return 1
+            if mask[q]>15 or (not mask[q] and mask[q+1]&128): return 1
             return mask[q+1]&3 if mask[q] else None
         # Tufts are measured from each part's own corner, so they travel with it between frames.
         corner={}
@@ -32,6 +31,7 @@ def fluff(art,mask,w,out):
                 if r in (1,3):
                     a,b=corner.get(r,(x,y)); corner[r]=(min(a,x),min(b,y))
         found={}
+        body_fur=set()
         for y in range(ch):
             for x in range(cw):
                 r=label(x,y)
@@ -47,12 +47,14 @@ def fluff(art,mask,w,out):
                     t=((oy+yy)*w+ox+xx)*4
                     if 1<=xx<cw-1 and 1<=yy<ch-1 and not mask[t]:
                         e=d-size
+                        if r==1: body_fur.add((xx,yy))
                         if e<found.get((xx,yy),(3,0))[0]: found[xx,yy]=(e,r)
         for (x,y),(e,region) in found.items():
-            # Real parts here: a leg over the body still keeps its line.
-            near={mask[t+1]&3 for i in range(-2,3) for j in range(-2,3) if 0<=x+i<cw and 0<=y+j<ch
-                  for t in (((oy+y+j)*w+ox+x+i)*4,) if mask[t]}
-            if pixels[((oy+y)*w+ox+x)*4+3]>127 and (2 in near or {1,3}<=near): continue
+            # The overlap travels with the torso, avoiding a stationary tail fringe
+            # cutting through the expanding back at maximum weight.
+            if (x,y) in body_fur: region=1
+            # Store the continuous silhouette even beside a leg. The compositor
+            # draws this fur behind leg ink, preserving the approved leg outline.
             q=((oy+y)*w+ox+x)*4
             mask[q+1],mask[q+2]=mask[q+1]&128|region,max(0,min(255,round((3-e)*32)))
 

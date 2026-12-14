@@ -40,8 +40,10 @@ review = ROOT/'media/review'
 review.mkdir(parents=True, exist_ok=True)
 for breed in ('persian', 'scottish-fold'):
     before = scratch/f'{breed}-before.png'
-    before.write_bytes(subprocess.check_output(
-        ['git', 'show', f'{"af2f076" if breed == "persian" else "e7da735"}:docs/img/{breed}.png'], cwd=ROOT))
+    # Keep the approved baseline from the existing comparison sheet; no repository
+    # history access is needed to regenerate the current previews.
+    subprocess.run(['magick', str(review/f'{breed}-before-after.png'),
+                    '-crop', f'{cw*5}x{ch}+0+0', '+repage', str(before)], check=True)
     subprocess.run(['magick', str(before), str(ROOT/f'docs/img/{breed}.png'),
                     '+append', '-background', '#eef1f4', '-alpha', 'remove',
                     str(review/f'{breed}-before-after.png')], check=True)
@@ -50,3 +52,32 @@ for breed in ('persian', 'scottish-fold'):
 subprocess.run(['magick', str(scratch/'persian-before.png'), '-crop', '510x165+0+0', '+repage', str(scratch/'heads-before.png')], check=True)
 subprocess.run(['magick', str(ROOT/'docs/img/persian.png'), '-crop', '510x165+0+0', '+repage', str(scratch/'heads-after.png')], check=True)
 subprocess.run(['magick', str(scratch/'heads-before.png'), str(scratch/'heads-after.png'), '-append', '-filter', 'point', '-resize', '300%', str(review/'persian-face-zoom.png')], check=True)
+
+# Walk at default and maximum weight, enlarged without smoothing the outline.
+walk = animations['walk']['first']
+frames = []
+for amount in (.3, 1):
+    path = scratch/f'persian-walk-{amount}.png'
+    p.image.write(path, cw, ch, p.frame(p.check.load(ROOT/'coats/persian.json'),
+                  walk, w, atlas, mask, layout, amount))
+    frames.append(str(path))
+subprocess.run(['magick', *frames, '+append', '-background', '#eef1f4',
+                '-alpha', 'remove', '-filter', 'point', '-resize', '300%',
+                str(review/'persian-walk-after.png')], check=True)
+
+# Inspect every walk and trot cell, plus the planted standing pose, at all weights.
+for pose in ('walk', 'run', 'look_up'):
+    a = animations[pose]
+    rows = []
+    for amount in (0, .3, 1):
+        cells = []
+        for i in range(a['frames']):
+            path = scratch/f'persian-{amount}-{pose}-{i}.png'
+            p.image.write(path, cw, ch, p.frame(p.check.load(ROOT/'coats/persian.json'),
+                          a['first']+i, w, atlas, mask, layout, amount))
+            cells.append(str(path))
+        row = scratch/f'{pose}-{amount}-row.png'
+        subprocess.run(['magick', *cells, '+append', str(row)], check=True)
+        rows.append(str(row))
+    subprocess.run(['magick', *rows, '-append', '-background', '#eef1f4',
+                    '-alpha', 'remove', str(scratch/f'persian-{pose}-all.png')], check=True)

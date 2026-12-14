@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = '37d410bdacf61816e3fd0f889256fb0c30f642d6d80c132df7a7580fc757df5d'
+COAT_WGSL_SHA256 = 'ca3a47af118d48d881b07840645bb7d611f2006947a4724a23793daa78cd5e11'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -40,7 +40,6 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  if amount==0 and size==0: amount=.3
  amount=max(0,min(1,amount))
  if amount==.3: return x,y
- if getattr(mask_at,'persian',False) and amount>.3 and mask_at(x,y)[1]&3==3: return x,y
  strength=(amount-.3)/(.7 if amount>.3 else .3)
  x0,y0,x1,y1=bounds
  y1=min(y1+8*getattr(mask_at,"persian",False),155)
@@ -82,7 +81,7 @@ def body_source(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
 def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
  region=art_region(sx,sy,mask_at)
- lean=amount<.3
+ lean=amount<.3 or getattr(mask_at,"persian",False)
  if region==1 or (lean and region==3): return sx,sy
  if region==2:
   g=mask_at(sx,sy)
@@ -168,7 +167,7 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
 def fur_at(x,y,cw,ch,mask_at,amount,size,bounds):
  """Mirror of fur() in src/coat.wgsl."""
  m=mask_at(*chonk_source(x,y,cw,ch,mask_at,amount,size,bounds))
- return mask_at(x,y) if (m[1]&3==3 and amount>.3) or (m[0] and m[1]&3==2) else m
+ return mask_at(x,y) if m[0] and m[1]&3==2 else m
 
 def over(rgb,a,under):
  ua=under[3]/255; alpha=a+ua*(1-a)

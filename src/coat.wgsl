@@ -47,8 +47,6 @@ fn chonk_uv(cell_rect: vec4f, fuv: vec2f) -> vec2f {
     var amount = clamp(fs.x, 0., 1.);
     if fs.x == 0. && fs.z == 0. { amount = .3; }
     if amount == .3 { return fuv; }
-    // The Persian's thick tail keeps its shape, but follows a lean body in.
-    if fs.y == 1. && amount > .3 && (mask_at(cell_rect,fuv).y&3u) == 3u { return fuv; }
     let packed = CHONK_BOUNDS[cell_no(cell_rect)];
     let box = vec4f(f32(packed & 255u),f32((packed>>8u)&255u),f32((packed>>16u)&255u),f32(packed>>24u));
     if box.z <= box.x { return fuv; }
@@ -114,10 +112,10 @@ fn art_region(r: vec4f, uv: vec2f) -> u32 {
 fn body_source(r: vec4f, uv: vec2f) -> vec2f {
     let grown = chonk_uv(r,uv);
     let region = art_region(r,grown);
-    // A lean body draws in, and its tail with it.
-    let lean = sc_palette(15u).x < .3;
+    // Persian body and plume share one warp so their join stays closed.
+    let lean = sc_palette(15u).x < .3 || sc_palette(15u).y == 1.;
     if region == 1u || (lean && region == 3u) { return grown; }
-    // Keep the head, a full tail, and atlas legs at their original coordinates.
+    // Keep the head and atlas legs at their original coordinates.
     if region == 2u {
         // The mask says where the body goes on beneath the legs.
         let g = mask_at(r,grown);
@@ -175,8 +173,8 @@ fn coat_sample(cell_rect: vec4f, fuv: vec2f) -> vec4f {
 }
 fn fur(r: vec4f, uv: vec2f) -> vec4<u32> {
     let m = mask_at(r,chonk_uv(r,uv));
-    // A full tail keeps its shape, and a leg hides what was stored there: read both in place.
-    if ((m.y&3u) == 3u && sc_palette(15u).x > .3) || (m.x > 0u && (m.y&3u) == 2u) { return mask_at(r,uv); }
+    // Read the leg in place; body and plume fur travel together.
+    if m.x > 0u && (m.y&3u) == 2u { return mask_at(r,uv); }
     return m;
 }
 // The Persian: fur standing off the body and tail (baked into the mask's blue byte), then the
