@@ -36,8 +36,8 @@ class BreedFallbackTests(unittest.TestCase):
 
     def test_shader_accepts_only_supported_shape_ids(self):
         shader = (ROOT/'src/coat.wgsl').read_text()
-        self.assertIn('if breed != 2. { return fuv; }', shader)
-        self.assertIn('if settings.z == 0. || settings.y != 1. { return c; }', shader)
+        self.assertIn('if breed != 2. { return tex; }', shader)
+        self.assertIn('if fs.z == 0. || fs.y != 1. { return c; }', shader)
         self.assertNotIn('== 3.', shader)
         self.assertNotIn('== 4.', shader)
 
