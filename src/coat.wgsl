@@ -130,7 +130,8 @@ fn body_source(r: vec4f, tex: vec2f) -> vec2f {
         return vec2f(-1.);
     }
     let o = art_region(r,tex);
-    return select(tex,vec2f(-1.),reg != 0 && (o == 1 || (lean && o == 3)));
+    // A source classified as head must not resurrect stationary torso or tail ink.
+    return select(tex,vec2f(-1.),o != 0 && (reg == 0 || o == 1 || (lean && o == 3)));
 }
 fn coat_sample(r: vec4f, tex: vec2f) -> vec4f {
     let orig = breed_uv(r,tex);
@@ -158,7 +159,9 @@ fn coat_sample(r: vec4f, tex: vec2f) -> vec4f {
         // Near legs lie over the body; far legs and the baked leg outline lie behind it.
         let o = mask_at(r,orig);
         var leg = vec4f(INK,f32(o.w)/255.);
-        if fs.x < .3 && (o.y&3u) != 2 { leg.a = 0.; }
+        // Fur metadata can overwrite the empty mask region beside a leg.
+        // Classify its painted neighbour instead of discarding that leg stroke.
+        if fs.x < .3 && art_region(r,orig) != 2 { leg.a = 0.; }
         var adj = false;
         if o.x > 0 {
             leg.a = 0.;
@@ -196,8 +199,8 @@ fn persian(c: vec4f, r: vec4f, tex: vec2f) -> vec4f {
     if m.x == 0 && m.z > 0 {
         let e = 3.-f32(m.z)/32.;
         let f = vec4f(mix(sc_palette(0u).rgb*.95,INK,clamp(e+1.5,0.,1.)),clamp(1.5-e,0.,1.));
-        // Behind a leg, over everything else.
-        if leg && (cell_no(r) >= 16 || o.x > 0) { out = over(out,f); } else { out = over(f,out); }
+        // Only painted legs occlude fur. A nearby leg must not hide the belly edge.
+        if leg && o.x > 0 { out = over(out,f); } else { out = over(f,out); }
     }
     if h == 0 { return out; }
     let q = (p+vec2f(127.5,55.2))/CELL;

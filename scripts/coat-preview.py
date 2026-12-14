@@ -92,7 +92,7 @@ def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
     if a[0] and a[1]&3==1: return sx,sy-k-3
   return -1,-1
  o=art_region(x,y,mask_at)
- if region!=0 and (o==1 or (lean and o==3)): return -1,-1
+ if o!=0 and (region==0 or o==1 or (lean and o==3)): return -1,-1
  return x,y
 
 def breed_source(x,y,cw,ch,mask_at,breed):
@@ -155,7 +155,7 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
        g=fur_at(bx+2*i,by+2*j,cw,ch,mask_at,amount,size,body_bounds[n])
        if (tx<0 or at(atlas,tx,ty)[3]<128) and not (file.get('breed')=='persian' and not g[0] and g[2]>80): result[p:p+3]=bytes((74,38,20))
     o=at(mask,bx,by); leg=bytes((74,38,20,o[3])); near=False
-    if amount<.3 and o[1]&3!=2: leg=bytes(4)
+    if amount<.3 and art_region(bx,by,mask_at)!=2: leg=bytes(4)
     if o[0]:
      leg=bytes(4)
      if o[1]&3==2:
@@ -199,7 +199,7 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    if m[0]==0 and m[2]>0:
     e=3-m[2]/32; t=max(0,min(1,e+1.5))
     col=[a*(1-t)+b*t for a,b in zip(fur,ink)]; a=max(0,min(1,1.5-e))
-    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if leg and (n>=16 or o[0]) else over(col,a,out)
+    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if leg and o[0] else over(col,a,out)
    if head:
     qx,qy=px+127.5,py+55.2
     if 0<=qx<=cw-1 and 0<=qy<=ch-1:
