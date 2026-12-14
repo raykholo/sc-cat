@@ -8,6 +8,15 @@ def write(path,w,h,data):
  Path(path).write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>2I5B',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(b'\0'+data[y*w*4:(y+1)*w*4] for y in range(h)),9))+chunk(b'IEND',b''))
 
 def read(path):
+ # Pillow is an optional accelerator for the large atlas; retain the stdlib decoder.
+ try:
+  from PIL import Image
+ except ImportError:
+  pass
+ else:
+  with Image.open(path) as im:
+   assert im.mode == 'RGBA'
+   return im.width, im.height, bytearray(im.tobytes())
  b=Path(path).read_bytes(); pos=8; packed=b''
  while pos<len(b):
   n=struct.unpack('>I',b[pos:pos+4])[0]; t=b[pos+4:pos+8]; d=b[pos+8:pos+8+n]; pos+=12+n
