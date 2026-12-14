@@ -4,15 +4,24 @@ The mask uses the atlas dimensions and unchanged cell positions. It is data, not
 
 RGBA bytes mean:
 
-- R: 0 untouched; 1 fur; 2 stripes; 3 belly or muzzle; 4 paws; 5 blaze area; 6 iris; 7 tail tip; 8 ear inner.
+- R: low four bits: 0 untouched; 1 fur; 2 stripes; 3 belly or muzzle; 4 paws; 5 blaze area; 6 iris; 7 tail tip; 8 ear inner. A painted leg texel adds 16 where the body goes on beneath it.
 - G: low two bits: 0 head; 1 body; 2 legs; 3 tail. Upper six bits: stripe-free relative form lightness, 0–63.
 - B: local u, 0–255, front to back.
 - A: local v, 0–255, top to bottom. This is data even when zero.
 
+The warped body needs to know two things the colour atlas cannot say. An
+untouched texel inside the body's silhouette has G bit 7 set (as the added 16
+does for painted leg texels), so the body fills in behind the legs up to its own
+outline. An untouched texel next to a painted leg carries that leg's outline
+coverage in A, at the body outline's weight. With chonk on, near legs are drawn
+over the body; far legs and the leg outline go behind it. Far and near legs are
+told apart by their atlas colour.
+
 An untouched texel (R = 0) near the body or tail also carries the edge of the
 Persian's long fur in B: 0 is far from it; otherwise the signed distance beyond
 the fluffy edge is `3 - B/32` atlas pixels, and G is 1 for body fur or 3 for
-tail fur. Only the Persian reads them; its tail is not warped by chonk.
+tail fur. Only the Persian reads them; its tail is not warped by chonk. Where
+chonk moves the belly, the Persian's fur moves with it and passes behind the legs.
 
 The second render uses the same drawing calls, transforms, and clipping. It disables antialiasing and renders outlines as untouched. Each visible region's bounding box supplies its local coordinates; the cat faces right, so u increases leftward. The curved blaze is drawn in the head geometry before the muzzle and facial details, following every head transform. Tail tips are selected within their region. Props and highlights stay untouched. `python3 art/make_cat.py .lane --mask-only` generates only the mask; the ordinary art generation also writes it. Never regenerate the shipped colour atlas merely to update a mask.
 
@@ -20,7 +29,8 @@ The default coat bypasses all arithmetic. Coats with stripes retain the original
 
 Chonk is applied before both atlas and coat-mask sampling. Palette slot 15.x
 controls horizontal body girth and downward belly sag; 0.3 bypasses the warp.
-Lean narrows horizontally while preserving all vertical leg joins. Belly sag
+Lean narrows horizontally while preserving all vertical leg joins; the tail is
+warped with the lean body so that it stays attached. Belly sag
 only applies above 0.3, so the lean belly cannot pull away from the legs.
 The CPU mirror is `chonk_source()` in `scripts/coat-preview.py`; pass a third
 argument (0–1) to select chonk. `scripts/chonk-media.py` checks every default

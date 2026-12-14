@@ -365,39 +365,48 @@ PERSIAN_K = 1.2
 # The cells are drawn in the Persian's own cream and copper, so antialiased edges carry no ginger or green;
 # the coat mask still lets another coat recolour them.
 PERSIAN_FUR, PERSIAN_SHADE, PERSIAN_EYE = "#eee4d8", "#e4d9cc", "#f2a93e"
+PERSIAN_LOCK = "#776655"
 
 
 def persian_head(svg, i):
     """i: 0 eyes open, 1 half, 2 shut, 3 mouth open."""
     cx, cy = PERSIAN_AT
 
-    def shape(points, fill, stroke=LINE, sw=LW, close=True):
-        x, y = points[0]
-        d = f"M{cx+x*0.91:.2f},{cy+y:.2f}" + "".join(f" Q{cx+a*0.91:.2f},{cy+b:.2f} {cx+c*0.91:.2f},{cy+e:.2f}" for a, b, c, e in points[1:])
-        svg.path(d + (" Z" if close else ""), fill, stroke=stroke, sw=sw)
+    def at(x, y):
+        return f"{cx+x:.2f},{cy+y:.2f}"
 
     fur = svg.grad(PERSIAN_FUR, PERSIAN_SHADE)
-    # chest ruff: three outlined tufts a side, falling to a point on the chest
-    ruff = [(-13, 4), (-18, 10, -20.5, 14), (-16, 14, -15, 14.5), (-15, 19, -15.5, 22), (-11, 20.5, -9, 20),
-            (-7, 25, -5, 27.5), (-2, 25, 0, 23.5), (2, 26.5, 6, 28), (7, 23, 9, 20.5), (12, 21.5, 16, 22),
-            (15, 18, 15, 14.5), (17, 15, 20.5, 13.5), (17, 9, 13, 4), (0, 0, -13, 4)]
-    shape(ruff, fur)
-    # ears: small, rounded at the tip, set low and wide; the head covers their roots
+    # ears: small and round, low on the sides of the head; the head's fur covers their roots
     for d in (-1, 1):
-        shape([(d * 6, -12), (d * 10, -17, d * 14.0, -18.6), (d * 16.4, -19.6, d * 16.8, -17), (d * 18.4, -10, d * 16.5, -3),
-               (d * 10, -6, d * 6, -12)], fur)
-        shape([(d * 10, -11.5), (d * 12.5, -15, d * 14.4, -16.2), (d * 15.4, -16.6, d * 15.5, -15), (d * 16.2, -11, d * 15, -7.5),
-               (d * 12.5, -9, d * 10, -11.5)], PINK, stroke=None)
-    # skull and cheeks: broad and round, two tufts a side breaking the outline
-    # from the chin round to the chin: the chin itself has no line, so the face runs into the ruff
-    skull = [(-13.6, 10), (-15, 9.8, -18.8, 10.2), (-18, 7.5, -16.8, 4.6), (-18, 4, -19.4, 3.2), (-17.5, 1.5, -16.3, -1),
-             (-16.8, -6.5, -13.2, -10.5), (-9, -15.2, 0, -15), (9, -15.2, 13.2, -10.5), (16.8, -6.5, 16.3, -1), (17.5, 1.5, 19.4, 3.2),
-             (18, 4, 16.8, 4.6), (18, 7.5, 18.8, 10.2), (15, 9.8, 13.6, 10)]
-    shape(skull + [(8, 15.6, 0, 15.6), (-8, 15.6, -13.6, 10)], fur, stroke=None)
-    shape(skull, "none", close=False)
+        svg.path(f"M{at(d*10, -11.5)} Q{at(d*19.5, -17.5)} {at(d*22, -12)} Q{at(d*23.6, -7.4)} {at(d*16.5, -1)} Z", fur)
+        svg.path(f"M{at(d*14.6, -11)} Q{at(d*19, -14)} {at(d*20.2, -11)} Q{at(d*21, -8.6)} {at(d*17.6, -5.6)} "
+                 f"Q{at(d*17.4, -10)} {at(d*14.6, -11)} Z", PINK, stroke=None)
+    # head and ruff are one outline, so the cream runs unbroken from the cheeks to the chest.  Each entry is
+    # (bulge x, bulge y, end x, end y): rounded tufts of uneven size, right side from the crown to the chest.
+    crown = (13.5, -13)
+    right = [(18.6, -7.5, 17.8, -1.5), (22.6, 1, 19.6, 4.6), (23.8, 8.6, 19, 10.4), (24.6, 15.4, 17.6, 15.6),
+             (21.4, 22.6, 13, 20.4), (13.6, 27.4, 6.4, 23.8)]
+    left = [(18.2, -7.8, 17.6, -2), (22, 0.4, 19.8, 4), (24.8, 8, 19.4, 11), (23, 15.2, 18.4, 15),
+            (22.6, 22.2, 13.8, 20), (14.6, 26.6, 7, 23.4)]
+    d = f"M{at(-crown[0], crown[1])} Q{at(0, -19.6)} {at(*crown)}"
+    d += "".join(f" Q{at(a, b)} {at(x, y)}" for a, b, x, y in right)
+    d += f" Q{at(2.8, 29.6)} {at(-1, 24.4)} Q{at(-3.6, 27.8)} {at(-7, 23.4)}"
+    back = [(-left[k][2], left[k][3]) for k in range(len(left))]
+    for k in range(len(left) - 1, -1, -1):
+        end = back[k - 1] if k else (-crown[0], crown[1])
+        d += f" Q{at(-left[k][0], left[k][1])} {at(*end)}"
+    svg.path(d + " Z", fur)
+    # a few soft locks inside the fur
+    lock = PERSIAN_LOCK
+    for x0, y0, qx, qy, x1, y1 in ((-17, 8, -16, 12, -12.5, 13), (16.5, 9.5, 15.5, 13.5, 11.5, 14), (-10, 16, -9, 19.5, -6, 20),
+                                   (9.5, 16.5, 8, 19.5, 5, 19.5), (-2.5, 16.5, -0.5, 20, 2.5, 17)):
+        svg.path(f"M{at(x0, y0)} Q{at(qx, qy)} {at(x1, y1)}", "none", stroke=lock, sw=0.9)
+    # round cheek pads under a short muzzle
+    for d in (-1, 1):
+        svg.path(f"M{at(d*12.6, 4.4)} Q{at(d*11.5, 11.4)} {at(d*4.2, 11)} Q{at(d*1.4, 10.6)} {at(0, 8.6)}", "none", stroke=lock, sw=0.8)
     eyes = ("open", "half", "closed", "half")[i]
     for d in (-1, 1):
-        ex, ey = cx + d * 7.0, cy - 1.2
+        ex, ey = cx + d * 7.4, cy - 1.2
         if eyes == "open":
             svg.body.append(f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="4.3" fill="{PERSIAN_EYE}" stroke="{LINE}" stroke-width="0.9"/>')
             svg.body.append(f'<ellipse cx="{ex:.2f}" cy="{ey+0.1:.2f}" rx="1.9" ry="2.8" fill="{PUPIL}"/>')
@@ -408,14 +417,14 @@ def persian_head(svg, i):
             svg.path(f"M{ex-4.2:.2f},{ey:.2f} Q{ex:.2f},{ey+drop:.2f} {ex+4.2:.2f},{ey:.2f}", "none", sw=1.1)
             if eyes == "half":
                 svg.path(f"M{ex-3.6:.2f},{ey-0.5:.2f} Q{ex:.2f},{ey-1.6:.2f} {ex+3.6:.2f},{ey-0.5:.2f}", "none", sw=0.7)
-    # short nose just under the eyes, the cat mouth line under it
-    svg.path(f"M{cx-2.0:.2f},{cy+3.6:.2f} Q{cx:.2f},{cy+2.8:.2f} {cx+2.0:.2f},{cy+3.6:.2f} L{cx:.2f},{cy+5.8:.2f} Z", NOSE, sw=0.6)
+    # small nose high between the eyes, a short muzzle under it
+    svg.path(f"M{cx-2.1:.2f},{cy+1.2:.2f} Q{cx:.2f},{cy+0.3:.2f} {cx+2.1:.2f},{cy+1.2:.2f} L{cx:.2f},{cy+3.3:.2f} Z", NOSE, sw=0.6)
     if i == 3:
-        svg.path(f"M{cx-2.6:.2f},{cy+7.8:.2f} Q{cx:.2f},{cy+13.6:.2f} {cx+2.6:.2f},{cy+7.8:.2f} Q{cx:.2f},{cy+6.8:.2f} {cx-2.6:.2f},{cy+7.8:.2f} Z", PINK, sw=0.7)
-    svg.path(f"M{cx:.2f},{cy+5.8:.2f} L{cx:.2f},{cy+7.2:.2f} M{cx-4.0:.2f},{cy+7.6:.2f} Q{cx-2.0:.2f},{cy+9.6:.2f} {cx:.2f},{cy+7.2:.2f} Q{cx+2.0:.2f},{cy+9.6:.2f} {cx+4.0:.2f},{cy+7.6:.2f}", "none", sw=0.8)
+        svg.path(f"M{cx-2.6:.2f},{cy+5.4:.2f} Q{cx:.2f},{cy+11.6:.2f} {cx+2.6:.2f},{cy+5.4:.2f} Q{cx:.2f},{cy+4.4:.2f} {cx-2.6:.2f},{cy+5.4:.2f} Z", PINK, sw=0.7)
+    svg.path(f"M{cx:.2f},{cy+3.3:.2f} L{cx:.2f},{cy+4.8:.2f} M{cx-3.6:.2f},{cy+5.0:.2f} Q{cx-1.8:.2f},{cy+6.8:.2f} {cx:.2f},{cy+4.8:.2f} Q{cx+1.8:.2f},{cy+6.8:.2f} {cx+3.6:.2f},{cy+5.0:.2f}", "none", sw=0.8)
     for d in (-1, 1):
-        for dy, a in ((4.0, -3.0), (6.2, 0.0), (8.4, 3.0)):
-            svg.body.append(f'<path d="M{cx+d*6.5:.2f},{cy+dy:.2f} q{d*8:.2f},{a*0.25-1:.2f} {d*16:.2f},{a:.2f}" stroke="{LINE}" stroke-width="0.5" fill="none" opacity="0.7" stroke-linecap="round"/>')
+        for dy, a in ((3.6, -2.0), (5.6, 0.6), (7.6, 3.2)):
+            svg.body.append(f'<path d="M{cx+d*7.5:.2f},{cy+dy:.2f} q{d*8:.2f},{a*0.25-1:.2f} {d*15.5:.2f},{a:.2f}" stroke="{LINE}" stroke-width="0.5" fill="none" opacity="0.6" stroke-linecap="round"/>')
 
 
 # ---------- gait kinematics ----------

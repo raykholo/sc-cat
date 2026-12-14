@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'bbb56e7d54461f00e5b4f004578ec6b28fbfedcd89096356c9b0b10a441ab9d3'
+COAT_WGSL_SHA256 = '37d410bdacf61816e3fd0f889256fb0c30f642d6d80c132df7a7580fc757df5d'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -16,6 +16,7 @@ def rgb(s): return [int(s[i:i+2],16)/255 for i in (1,3,5)]
 def coat(c,m,file):
  if all(file[k]==DEFAULT[k] for k in DEFAULT if k!='name'): return c
  part,encoded,u,v=m
+ part&=15
  region=encoded & 3
  if part==0 or part>8: return c
  local=[u/255,v/255]; key=KEYS[part-1]; target=rgb(file[key] or file['fur'])
@@ -39,10 +40,10 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  if amount==0 and size==0: amount=.3
  amount=max(0,min(1,amount))
  if amount==.3: return x,y
- if getattr(mask_at,'persian',False) and mask_at(x,y)[1]&3==3: return x,y
+ if getattr(mask_at,'persian',False) and amount>.3 and mask_at(x,y)[1]&3==3: return x,y
  strength=(amount-.3)/(.7 if amount>.3 else .3)
  x0,y0,x1,y1=bounds
- y1=min(y1,155)
+ y1=min(y1+8*getattr(mask_at,"persian",False),155)
  if x1<=x0: return x,y
  center=(x0+x1)*.5
  sx=(x-center)/(1+strength*.20*math.sin(x/cw*math.pi))+center
@@ -53,22 +54,45 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
  sy=y0+(y-y0)*(y1-y0)/max(1,bottom-y0) if y<bottom else y1+(y-bottom)*(156-y1)/max(1,156-bottom)
  return sx,sy
 
-def leg_art(x,y,mask_at,atlas_at):
+def art_region(x,y,mask_at):
  m=mask_at(x,y)
- if m[0] and m[1]&3==2: return True
- if m[0] or not atlas_at(x,y)[3]: return False
- return any((q:=mask_at(x+i,y+j))[0] and q[1]&3==2 for j in (-1,0,1) for i in (-1,0,1))
+ if m[0]: return m[1]&3
+ cache=getattr(mask_at,"regions",None)
+ key=(round(x),round(y))
+ if cache is not None and key in cache: return cache[key]
+ region=4; best=17
+ for j in range(-4,5):
+  for i in range(-4,5):
+   q=mask_at(x+i,y+j); d=i*i+j*j
+   if q[0] and d<best: best=d; region=q[1]&3
+ if cache is not None: cache[key]=region
+ return region
+
+def leg_art(x,y,mask_at,atlas_at):
+ return art_region(x,y,mask_at)==2
 
 def body_source(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
+ cache=getattr(mask_at,"body",None)
+ key=(x,y)
+ if cache is not None and key in cache: return cache[key]
+ result=body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds)
+ if cache is not None: cache[key]=result
+ return result
+
+def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
- m=mask_at(sx,sy)
- if (m[0] and m[1]&3==1) or (not m[0] and atlas_at(sx,sy)[3]): return sx,sy
- if leg_art(sx,sy,mask_at,atlas_at):
-  if sy<=bounds[3]-2:
+ region=art_region(sx,sy,mask_at)
+ lean=amount<.3
+ if region==1 or (lean and region==3): return sx,sy
+ if region==2:
+  g=mask_at(sx,sy)
+  if g[0]>15 or (not g[0] and g[1]>127):
    for k in range(1,48):
     a=mask_at(sx,sy-k)
-    if a[0] and a[1]&3==1: return sx,sy-k
+    if a[0] and a[1]&3==1: return sx,sy-k-3
   return -1,-1
+ o=art_region(x,y,mask_at)
+ if region!=0 and (o==1 or (lean and o==3)): return -1,-1
  return x,y
 
 def breed_source(x,y,cw,ch,mask_at,breed):
@@ -80,7 +104,7 @@ def breed_source(x,y,cw,ch,mask_at,breed):
   for i in (-1,0,1):
    dx,dy=i*.024,j*.036
    m=mask_at(round(x+dx*cw),round(y+dy*ch))
-   if 0<m[0]<=8 and dx*dx+dy*dy<best:
+   if m[0] and dx*dx+dy*dy<best:
     near=m; offset=(dx,dy); best=dx*dx+dy*dy
  if best==100: return x,y
  region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
@@ -99,7 +123,9 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   if not (0<=x<cw and 0<=y<ch): return bytes(4)
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
- def mask_at(a,b): return at(mask,a,b)
+ def mask_at(x,y): return at(mask,x,y)
+ mask_at.regions={}
+ mask_at.body={}
  mask_at.persian=file.get('breed')=='persian'
  result=bytearray(cw*ch*4)
  for y in range(ch):
@@ -109,7 +135,6 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
    active=not (amount==0 and size==0) and amount!=.3
    if active:
     sx,sy=body_source(bx,by,cw,ch,mask_at,lambda a,b:at(atlas,a,b),amount,size,body_bounds[n])
-    if leg_art(bx,by,mask_at,lambda a,b:at(atlas,a,b)): sx,sy=bx,by
    p=(y*cw+x)*4
    if (file.get('breed','house')=='house' and amount==.3) or (amount==0 and size==0):
     result[p:p+4]=coat(at(atlas,sx,sy),at(mask,sx,sy),file)
@@ -121,15 +146,29 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
     filtered=bytes([round(sum(c[k]*c[3]*weight for c,weight in samples)/alpha) if alpha else 0 for k in range(3)]+[round(alpha)])
     result[p:p+4]=coat(filtered,at(mask,sx,sy),file)
    tail=at(mask,sx,sy)
-   if active and tail[0] and (tail[1]&3==2 or (amount>.3 and tail[1]&3==1 and (sx,sy)==chonk_source(bx,by,cw,ch,mask_at,amount,size,body_bounds[n]))):
-    for j in (-1,0,1):
-     for i in (-1,0,1):
-      tx,ty=chonk_source(bx+i,by+j,cw,ch,mask_at,amount,size,body_bounds[n])
-      m=at(mask,bx+i,by+j) if tail[1]&3==2 else at(mask,tx,ty)
-      if (not m[0] or m[1]&3!=tail[1]&3) and (tail[1]&3==2 or m[0]): result[p:p+3]=bytes((74,38,20))
+   if active:
+    if tail[0] and tail[1]&3==1:
+     for j in (-1,0,1):
+      for i in (-1,0,1):
+       tx,ty=body_source(bx+2*i,by+2*j,cw,ch,mask_at,None,amount,size,body_bounds[n])
+       g=fur_at(bx+2*i,by+2*j,cw,ch,mask_at,amount,size,body_bounds[n])
+       if (tx<0 or at(atlas,tx,ty)[3]<128) and not (file.get('breed')=='persian' and not g[0] and g[2]>80): result[p:p+3]=bytes((74,38,20))
+    o=at(mask,bx,by); leg=bytes((74,38,20,o[3])); near=False
+    if o[0]:
+     leg=bytes(4)
+     if o[1]&3==2:
+      c=at(atlas,bx,by); leg=coat(c,o,file); near=c[3]>0 and c[0]/255>.79
+    under=bytes(result[p:p+4])
+    top,low=(leg,under) if near else (under,leg)
+    result[p:p+4]=over([v/255 for v in top[:3]],top[3]/255,low)
  if file.get('breed') == 'persian' and not (amount==0 and size==0):
   persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at)
  return result
+
+def fur_at(x,y,cw,ch,mask_at,amount,size,bounds):
+ """Mirror of fur() in src/coat.wgsl."""
+ m=mask_at(*chonk_source(x,y,cw,ch,mask_at,amount,size,bounds))
+ return mask_at(x,y) if (m[1]&3==3 and amount>.3) or (m[0] and m[1]&3==2) else m
 
 def over(rgb,a,under):
  ua=under[3]/255; alpha=a+ua*(1-a)
@@ -144,18 +183,19 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
  cells={}
  for y in range(ch):
   for x in range(cw):
-   if leg_art(x,y,mask_at,lambda a,b:at(atlas,a,b)): continue
-   m=at(mask,*chonk_source(x,y,cw,ch,mask_at,amount,size,body_bounds[n]))
+   leg=leg_art(x,y,mask_at,lambda a,b:at(atlas,a,b))
+   m=fur_at(x,y,cw,ch,mask_at,amount,size,body_bounds[n])
    p=(y*cw+x)*4
    out=bytes(result[p:p+4])
    if head:
     hx,hy,turn,scale,eyes=head
     dx,dy=x-hx,y-hy; c,s=math.cos(turn*math.tau/64),math.sin(turn*math.tau/64)
     px,py=(dx*c+dy*s)*128/scale,(dy*c-dx*s)*128/scale
-    if (m[0]==0 or m[1]&3==0) and math.hypot(px-1,py+9)<40: out=bytes(4)
+    if not leg and (m[0]==0 or m[1]&3==0) and math.hypot(px-1,py+9)<40: out=bytes(4)
    if m[0]==0 and m[2]>0:
     e=3-m[2]/32; t=max(0,min(1,e+1.5))
-    out=over([a*(1-t)+b*t for a,b in zip(fur,ink)],max(0,min(1,1.5-e)),out)
+    col=[a*(1-t)+b*t for a,b in zip(fur,ink)]; a=max(0,min(1,1.5-e))
+    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if leg else over(col,a,out)
    if head:
     qx,qy=px+127.5,py+55.2
     if 0<=qx<=cw-1 and 0<=qy<=ch-1:
