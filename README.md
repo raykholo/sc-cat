@@ -1,5 +1,7 @@
 # sc-cat: the SolidCat cat plugin
 
+![Default, tabby, tuxedo, calico, Persian, and Scottish Fold coats at default chonk](docs/img/coats.png)
+
 A ginger cat that roams around the SolidCraft window while you work.
 
 ![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
