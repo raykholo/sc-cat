@@ -10,6 +10,7 @@ if [ ! -f src/cat-mask.png ] || [ art/coat_mask.py -nt src/cat-mask.png ] || [ a
     cp .lane/cat-mask.png src/cat-mask.png
 fi
 python3 scripts/chonk-bounds.py
+python3 tests/test_coats.py
 for coat in coats/*.json; do
     [ "$coat" = coats/coat.schema.json ] || python3 scripts/check-coat.py "$coat"
 done
