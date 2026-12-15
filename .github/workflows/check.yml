@@ -19,55 +19,126 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # These run side by side; the last job, `check`, is the one a merge needs.
+  quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Serial commas in our English text
         run: python3 scripts/oxford-check.py
       - name: Placement regression with SolidCat edges
         run: python3 scripts/placement-sim.py
+      - name: Agent paw placement regression
+        run: python3 scripts/agent-placement-sim.py
+      - name: Yarn throw regression
+        run: python3 tests/test_yarn.py
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
       - name: Install atlas renderer
         run: sudo apt-get update && sudo apt-get install -y imagemagick
       - name: ImageMagick compatibility
         run: |
+          mkdir -p .lane
           if ! command -v magick; then
             mkdir -p .lane/bin
             printf '#!/bin/sh\nexec convert "$@"\n' > .lane/bin/magick
             chmod +x .lane/bin/magick
             echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
           fi
-      - name: Agent paw placement regression
-        run: python3 scripts/agent-placement-sim.py
-      - name: Yarn throw regression
-        run: python3 tests/test_yarn.py
-      - name: Install regression test runner
-        run: python3 -m pip install pytest
       - name: Python regressions
-        run: python3 -m pytest -q tests
+        run: |
+          python3 -m pip install pytest pytest-xdist
+          python3 -m pytest -q -n auto --durations=10 tests
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install atlas renderer
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - name: ImageMagick compatibility
+        run: |
+          mkdir -p .lane
+          if ! command -v magick; then
+            mkdir -p .lane/bin
+            printf '#!/bin/sh\nexec convert "$@"\n' > .lane/bin/magick
+            chmod +x .lane/bin/magick
+            echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
+          fi
       - name: Build the package
         run: bash build.sh
-      - name: Python regression tests
-        run: |
-          python3 -m pip install pytest
-          python3 -m pytest -q tests
       - name: Packaged shader size gate (60 KiB)
         run: python3 scripts/shader-size.py dist/pkg/pointer-cat.wgsl dist/pkg/cat-still.wgsl
+      - name: Keep the package for the plugin check
+        uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/cat-chases-mouse.zip
+          if-no-files-found: error
       - name: Preserve coat previews
         uses: actions/upload-artifact@v4
         with:
           name: coat-previews
           path: dist/coat-previews/
+
+  # Building the CLI takes about half an hour, so it is kept per SolidCraft commit.
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
       - uses: actions/checkout@v4
         with:
           repository: raykholo/solidcraft
           ref: ${{ inputs.host || 'cat' }}
           path: host
+      - id: host
+        run: echo "sha=$(git -C host rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: cli/solidcraft-cli
+          key: solidcraft-cli-${{ runner.os }}-${{ steps.host.outputs.sha }}
       - name: Build SolidCat's solidcraft-cli
+        if: steps.cache.outputs.cache-hit != 'true'
         working-directory: host
         run: |
           rustup show active-toolchain || rustup toolchain install
           cargo build -p solidcraft-cli --locked
+          mkdir -p ../cli
+          cp target/debug/solidcraft-cli ../cli/
+          strip --strip-debug ../cli/solidcraft-cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solidcraft-cli
+          path: cli/solidcraft-cli
+          if-no-files-found: error
+
+  check:
+    if: always()
+    needs: [quick, tests, package, cli]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "::error::a job ended as $result"; exit 1; }
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: solidcraft-cli
       - name: SolidCat's plugin check on the built package
-        run: host/target/debug/solidcraft-cli plugin check dist/cat-chases-mouse.zip
+        run: |
+          chmod +x solidcraft-cli
+          ./solidcraft-cli plugin check cat-chases-mouse.zip
