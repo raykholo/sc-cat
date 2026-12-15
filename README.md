@@ -90,6 +90,11 @@ a paw on the ground never slides. `art/GAIT.md` describes the gaits and cites th
 reference photographs we checked them against. The shader (`src/pointer-cat.wgsl`, with its parts
 in `src/cat-*.wgsl`) runs the cat's behavior and picks each frame.
 
+Two design studies came before their cells and stay as reference. `art/hole-study/` finds a round hole in the model
+from a depth texture alone (`synth_depth.py` makes a test depth image, `hole.py` finds the hole, `found.py` marks it),
+the groundwork for the peer, duck, tail-up, and peek cells. `art/treat-study/` composites the treat and bowl cells on
+an app screenshot (set `CANVAS` to one) and mocks up a cat group in the ribbon. Neither runs in the build.
+
 The SolidCat app bundles this same package, built by `build.sh` from this source, as a built-in plugin: one
 cat, the same one whether you install it in SolidCraft or open SolidCat.
 
