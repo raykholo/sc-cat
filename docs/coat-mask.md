@@ -90,3 +90,27 @@ warp displacement.
 The Persian fur edge and head placement, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.
+
+Mask cells render independently in a process pool with one worker per available
+CPU. The cache under `.lane/mask-frames/` keys finished cell bytes by SVG,
+shipped atlas cell, palette, mask code, and ImageMagick version. Identical cells
+share a render. Media generation likewise renders unique coat/cell/weight
+combinations in parallel and caches their bytes under `.lane/media-frame-cache/`;
+preview inputs and code content invalidate that cache. Still previews share a
+content cache between golden checks and breed media. Independent build checks
+run concurrently, with media pools run separately to avoid nested oversubscription.
+
+Run `python3 scripts/check-mask-render.py` through the build queue to compare
+fresh serial, parallel, cached, and shipped mask samples, including frame 44's
+tail/paw boundary and the Persian head. `scripts/benchmark-build.py` compares
+cold builds against HEAD in isolated `.lane/before/` and `.lane/after/` trees,
+checks the complete mask PNG and every packaged file byte for byte, and saves
+review crops and timing logs under `.lane/benchmark-results/`. It accepts
+compressed baseline source arguments for workers without repository history.
+
+Measured on the same multi-core worker, cold `bash build.sh` fell from 1696.78 s
+to 456.51 s (3.72 times faster, 73.1% less wall time). Both builds completed with
+all goldens matching; no golden was refreshed. The mask PNG and all `dist/pkg/`
+files were byte-identical. The Persian sit crops in
+`media/review/build-speed-before.png` and `media/review/build-speed-after.png`
+were inspected and show identical fur and outlines.

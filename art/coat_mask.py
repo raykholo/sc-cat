@@ -1,5 +1,8 @@
 """Second, unfiltered render of the same drawing calls; never rewrites the colour atlas."""
 import functools, importlib.util, math, sys, subprocess, re
+import hashlib, os
+from concurrent.futures import ProcessPoolExecutor
+from types import SimpleNamespace
 from pathlib import Path
 import xml.etree.ElementTree as ET
 spec=importlib.util.spec_from_file_location('coat_image',Path(__file__).resolve().parents[1]/'scripts/coat-image.py'); image=importlib.util.module_from_spec(spec); spec.loader.exec_module(image)
@@ -138,7 +141,75 @@ def owner(raw,x,y,cw,ch):
         if drawn(x+i,y+j): return raw[((y+j)*cw+x+i)*3+1]&3
     return None
 
-def render(art,out):
+def frame_mask(task):
+ """Render and finish one independent cell; cache by drawing, renderer, and mask code."""
+ xml, name, colours, cw, ch, shipped, scratch, fingerprint, cache, stripe = task
+ digest=hashlib.sha256(fingerprint+xml+shipped+repr((name,colours,cw,ch)).encode()).hexdigest()
+ cached=scratch/(digest+'.rgba')
+ if cache and cached.exists():
+  data=cached.read_bytes()
+  if len(data)==cw*ch*4: return data
+ root=ET.fromstring(xml)
+ n=0; w=cw; atlas=bytearray(cw*ch*4); outlines={}
+ art=SimpleNamespace(STRIPE=stripe, LAYOUT={'cell_px':(cw,ch),'columns':1}, frame_list=lambda:[(name,0)])
+ # Render the underlying form without stripe ink. This supplies identical
+ # shading to stripe and fur texels even at antialiased stripe edges.
+ neutral=ET.fromstring(ET.tostring(root))
+ for el in neutral.iter():
+  for key in ('fill','stroke'):
+   if el.get(key)==art.STRIPE: el.set(key,'none')
+  if el.get('fill')=='#050000': el.set('fill','none')
+ body=silhouette(root,scratch/f'{digest}-body.svg',cw,ch)
+ np=scratch/f'{digest}-neutral.svg'; np.write_bytes(ET.tostring(neutral))
+ neutral_raw=subprocess.check_output(['magick','-background','black',str(np),'-depth','8','rgb:-'])
+ gradients={}
+ for el in root.iter():
+  if el.tag.endswith('linearGradient'):
+   gradients['url(#'+el.get('id')+')']=1
+ def visit(el,region=1):
+  region=int(el.get('data-region',region))
+  for key in ('fill','stroke'):
+   value=el.get(key)
+   if value and value!='none':
+    part=5 if value=="#050000" else colours.get(value,gradients.get(value,0))
+    if part==3 and region==2: part=4
+    el.set(key,f'#{part:02x}{region:02x}01')
+  if 'opacity' in el.attrib: el.set('opacity','1')
+  for child in el: visit(child,region)
+ visit(root); root.set('shape-rendering','crispEdges')
+ sp=scratch/f'{digest}.svg'; sp.write_bytes(ET.tostring(root))
+ raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
+ boxes={}
+ for y in range(ch):
+  for x in range(cw):
+   p=(y*cw+x)*3; part,reg=raw[p:p+2]
+   if part:
+    b=boxes.setdefault(reg,[x,y,x,y]); b[0]=min(b[0],x); b[1]=min(b[1],y); b[2]=max(b[2],x); b[3]=max(b[3],y)
+ for y in range(ch):
+  for x in range(cw):
+   p=(y*cw+x)*3; part,reg=raw[p:p+2]
+   # Under a leg, note that the body goes on beneath: part + 16, or green bit 7 where unpainted.
+   under=body[y*cw+x]>127
+   dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
+   if not 1<=part<=8 or reg not in boxes:
+    if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch)
+    if under: atlas[dest+1]=128
+    continue
+   x0,y0,x1,y1=boxes[reg]; u=round((x1-x)/max(1,x1-x0)*255); v=round((y-y0)/max(1,y1-y0)*255)
+   light=sum(a*b for a,b in zip(neutral_raw[p:p+3],(.2126,.7152,.0722)))
+   reference=249.0 if part in (3,4) else 172.3
+   shade=round(min(1,light/reference)*63)
+   atlas[dest:dest+4]=bytes([part+16*(reg==2 and under),reg | (shade << 2),u,v])
+ fluff(art,atlas,w,scratch)
+ ring(art,atlas,w)
+ for dest,reg in outlines.items():
+  if reg is not None: atlas[dest+1]=atlas[dest+1]&131|4|reg<<3
+ if cache:
+  temporary=cached.with_suffix(f'.{os.getpid()}.tmp')
+  temporary.write_bytes(atlas); temporary.replace(cached)
+ return atlas
+
+def render(art,out,workers=None,cache=True,frames=None):
  scratch=Path(out)/'mask-frames'; scratch.mkdir(parents=True,exist_ok=True)
  originals={}
  # Inner groups override outer ones, so paws within legs retain their own part.
@@ -154,65 +225,38 @@ def render(art,out):
   setattr(art,name,wrap(original,region))
  cw,ch=art.LAYOUT['cell_px']; w,h=art.LAYOUT['size_px']; atlas=bytearray(w*h*4)
  _,_,shipped=image.read(Path(__file__).resolve().parents[1]/'src/cat-atlas.png')
- outlines={}
  colours={art.FUR_TOP:1,art.FUR_BOT:1,art.FUR_FAR:1,art.LEG_TOP:1,art.LEG_BOT:1,art.STRIPE:2,art.WHITE:3,art.WHITE_FAR:3,art.EYE:6,art.PERSIAN_EYE:6,art.PERSIAN_LOCK:1,art.PINK:8}
+ # Hash the renderer version as well: ImageMagick upgrades invalidate raw caches.
+ fingerprint=Path(__file__).read_bytes()+subprocess.check_output(['magick','-version'])
+ tasks=[]; indices=[]; unique={}
  try:
   for n,(name,i) in enumerate(art.frame_list()):
-   svg=art.Svg(); svg.coat_mask=True; art.DRAW[name](svg,i); scale,pivot=art.SIZE[name]; root=ET.fromstring(svg.text(scale,pivot))
-   # Render the underlying form without stripe ink. This supplies identical
-   # shading to stripe and fur texels even at antialiased stripe edges.
-   neutral=ET.fromstring(ET.tostring(root))
-   for el in neutral.iter():
-    for key in ('fill','stroke'):
-     if el.get(key)==art.STRIPE: el.set(key,'none')
-    if el.get('fill')=='#050000': el.set('fill','none')
-   body=silhouette(root,scratch/f'{n}-body.svg',cw,ch)
-   np=scratch/f'{n}-neutral.svg'; np.write_bytes(ET.tostring(neutral))
-   neutral_raw=subprocess.check_output(['magick','-background','black',str(np),'-depth','8','rgb:-'])
-   gradients={}
-   for el in root.iter():
-    if el.tag.endswith('linearGradient'):
-     gradients['url(#'+el.get('id')+')']=1
-   def visit(el,region=1):
-    region=int(el.get('data-region',region))
-    for key in ('fill','stroke'):
-     value=el.get(key)
-     if value and value!='none':
-      part=5 if value=="#050000" else colours.get(value,gradients.get(value,0))
-      if part==3 and region==2: part=4
-      el.set(key,f'#{part:02x}{region:02x}01')
-    if 'opacity' in el.attrib: el.set('opacity','1')
-    for child in el: visit(child,region)
-   visit(root); root.set('shape-rendering','crispEdges')
-   sp=scratch/f'{n}.svg'; sp.write_bytes(ET.tostring(root))
-   raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
-   boxes={}
-   for y in range(ch):
-    for x in range(cw):
-     p=(y*cw+x)*3; part,reg=raw[p:p+2]
-     if part:
-      b=boxes.setdefault(reg,[x,y,x,y]); b[0]=min(b[0],x); b[1]=min(b[1],y); b[2]=max(b[2],x); b[3]=max(b[3],y)
-   for y in range(ch):
-    for x in range(cw):
-     p=(y*cw+x)*3; part,reg=raw[p:p+2]
-     # Under a leg, note that the body goes on beneath: part + 16, or green bit 7 where unpainted.
-     under=body[y*cw+x]>127
-     dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
-     if not 1<=part<=8 or reg not in boxes:
-      if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch)
-      if under: atlas[dest+1]=128
-      continue
-     x0,y0,x1,y1=boxes[reg]; u=round((x1-x)/max(1,x1-x0)*255); v=round((y-y0)/max(1,y1-y0)*255)
-     light=sum(a*b for a,b in zip(neutral_raw[p:p+3],(.2126,.7152,.0722)))
-     reference=249.0 if part in (3,4) else 172.3
-     shade=round(min(1,light/reference)*63)
-     atlas[dest:dest+4]=bytes([part+16*(reg==2 and under),reg | (shade << 2),u,v])
-   print('mask',n,name,flush=True)
-  fluff(art,atlas,w,Path(out))
-  ring(art,atlas,w)
-  # After the fur and leg fields, which keep their own G bits (0, 1, and 7).
-  for dest,reg in outlines.items():
-   if reg is not None: atlas[dest+1]=atlas[dest+1]&131|4|reg<<3
+   if frames is not None and n not in frames: continue
+   svg=art.Svg(); svg.coat_mask=True; art.DRAW[name](svg,i); scale,pivot=art.SIZE[name]
+   ox,oy=n%art.LAYOUT['columns']*cw,n//art.LAYOUT['columns']*ch
+   cell=b''.join(shipped[((oy+y)*w+ox)*4:((oy+y)*w+ox+cw)*4] for y in range(ch))
+   tasks.append((svg.text(scale,pivot).encode(),name,colours,cw,ch,cell,scratch,fingerprint,cache,art.STRIPE)); indices.append(n)
+  # Identical drawing cells need only one render, even within a cold build.
+  for task in tasks:
+   signature=hashlib.sha256(task[0]+task[5]+repr(task[1:5]).encode()).digest()
+   unique.setdefault(signature,task)
+  signatures=[hashlib.sha256(t[0]+t[5]+repr(t[1:5]).encode()).digest() for t in tasks]
+  workers=workers or (len(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else os.cpu_count()) or 1
+  if workers==1:
+   results=map(frame_mask,unique.values())
+   pool=None
+  else:
+   pool=ProcessPoolExecutor(max_workers=workers)
+   results=pool.map(frame_mask,unique.values())
+  try:
+   rendered=dict(zip(unique,results))
+   for n,signature in zip(indices,signatures):
+    cell=rendered[signature]
+    ox,oy=n%art.LAYOUT['columns']*cw,n//art.LAYOUT['columns']*ch
+    for y in range(ch):
+     atlas[((oy+y)*w+ox)*4:((oy+y)*w+ox+cw)*4]=cell[y*cw*4:(y+1)*cw*4]
+  finally:
+   if pool is not None: pool.shutdown(wait=True,cancel_futures=True)
   image.write(Path(out)/'cat-mask.png',w,h,atlas)
  finally:
   for name,fn in originals.items(): setattr(art,name,fn)

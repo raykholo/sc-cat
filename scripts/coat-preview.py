@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """CPU mirror of coat() in src/coat.wgsl; render five representative cells."""
-import importlib.util, json, math, sys
+import importlib.util, json, math, sys, hashlib, tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def module(name,path):
@@ -217,6 +217,18 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    result[p:p+4]=out
 
 def render(file,out,amount=.3):
+ # Reuse identical stills across golden checks and media generation. All inputs
+ # are content hashed; touching files cannot make a stale preview look current.
+ digest=hashlib.sha256(json.dumps([file,amount],sort_keys=True).encode())
+ for path in [Path(__file__), ROOT/'scripts/coat-image.py', ROOT/'scripts/check-coat.py',
+              ROOT/'src/cat-atlas.png', ROOT/'src/cat-mask.png', ROOT/'src/coat.wgsl',
+              ROOT/'src/chonk-bounds.json', ROOT/'src/persian-heads.json', ROOT/'art/atlas-layout.json']:
+  digest.update(path.read_bytes())
+ cached=ROOT/'.lane/preview-cache'/f'{digest.hexdigest()}.png'
+ if cached.exists():
+  Path(out).parent.mkdir(parents=True,exist_ok=True)
+  Path(out).write_bytes(cached.read_bytes())
+  return
  w,h,atlas=image.read(ROOT/'src/cat-atlas.png'); mw,mh,mask=image.read(ROOT/'src/cat-mask.png'); assert (mw,mh)==(w,h)
  layout=json.loads((ROOT/'art/atlas-layout.json').read_text()); cw,ch=layout['cell_px']; sheet=bytearray(cw*5*ch*4)
  for col,name in enumerate(['sit','walk','nap','look_up','loaf']):
@@ -226,6 +238,10 @@ def render(file,out,amount=.3):
    dest=(y*cw*5+col*cw)*4
    sheet[dest:dest+cw*4]=pixels[y*cw*4:(y+1)*cw*4]
  image.write(out,cw*5,ch,sheet)
+ cached.parent.mkdir(parents=True,exist_ok=True)
+ with tempfile.NamedTemporaryFile(dir=cached.parent,delete=False) as temporary:
+  temporary.write(Path(out).read_bytes())
+ Path(temporary.name).replace(cached)
  if file==DEFAULT: print('default coat: identical to the atlas, 5 cells')
 if __name__=='__main__':
  try: render(check.load(sys.argv[1]),sys.argv[2],float(sys.argv[3]) if len(sys.argv)>3 else .3)

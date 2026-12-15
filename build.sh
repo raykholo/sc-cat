@@ -13,10 +13,6 @@ python3 scripts/chonk-bounds.py
 for coat in coats/*.json; do
     [ "$coat" = coats/coat.schema.json ] || python3 scripts/check-coat.py "$coat"
 done
-python3 scripts/coat-golden.py
-python3 scripts/coat-streaks.py
-mkdir -p docs/img
-cp .lane/coat-previews/{default,tabby,tuxedo,calico,persian,scottish-fold}.png docs/img/
 rm -rf ${CAT_DIST:-dist}/pkg && mkdir -p ${CAT_DIST:-dist}/pkg
 python3 src/make-placeholder-atlas.py --wgsl > ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 # The animated cat is the visit machine plus its acts; the still cat needs only the shared helpers.  Comments
@@ -30,19 +26,11 @@ rm ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 python3 scripts/shader-size.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
 # A name WGSL keeps for itself makes the host refuse the whole shader: catch it here.
 python3 scripts/wgsl-reserved.py ${CAT_DIST:-dist}/pkg/pointer-cat.wgsl ${CAT_DIST:-dist}/pkg/cat-still.wgsl
-python3 tests/test_wgsl_minify.py
-python3 tests/test_chonk.py
-python3 tests/test_breed_fallback.py
-for breed in house persian scottish-fold; do
-size=1
-for chonk in 0 0.3 1; do
-    python3 scripts/placement-sim.py --chonk "$chonk" --breed "$breed" --size "$size"
-    python3 scripts/agent-placement-sim.py --chonk "$chonk" --breed "$breed" --size "$size"
-done
-done
-python3 scripts/chonk-media.py
-python3 scripts/breed-media.py
-python3 tests/test_yarn.py
+# These checks and media renders have independent output paths. Bound their
+# concurrency by available cores and wait for every result before packaging.
+python3 scripts/build-checks.py
+mkdir -p docs/img
+cp .lane/coat-previews/{default,tabby,tuxedo,calico,persian,scottish-fold}.png docs/img/
 cp src/cat-mask.png src/cat-atlas.png src/plugin.json src/day.json src/night.json src/cursor-32.png ${CAT_DIST:-dist}/pkg/
 rm -f dist/cat-chases-mouse.zip
 (cd ${CAT_DIST:-dist}/pkg && zip -q -X ../cat-chases-mouse.zip plugin.json pointer-cat.wgsl cat-still.wgsl cat-mask.png cat-atlas.png day.json night.json cursor-32.png)
