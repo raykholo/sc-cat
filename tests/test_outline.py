@@ -127,6 +127,22 @@ class OutlineTests(unittest.TestCase):
         gone = sorted(KNOWN_WARP_PIECES - found.keys())
         self.assertFalse(gone, f'fixed, remove from KNOWN_WARP_PIECES: {gone}')
 
+    def test_ride_lean_and_grow_piece_ratchet(self):
+        # Keep coat names as well as frames: breed warps can split different parts.
+        known = json.loads((ROOT/'tests/ride-warp-pieces.json').read_text())
+        poses = tuple(a['name'] for a in json.loads((ROOT/'art/atlas-layout.json').read_text())['animations']
+                      if a['name'].startswith('ride_'))
+        names = {f.stem for f in (ROOT/'coats').glob('*.json') if f.stem != 'coat.schema'}
+        self.assertEqual(names, set(known), 'measure new coats before adding them to the ratchet')
+        for name in sorted(names):
+            with self.subTest(coat=name):
+                found = warp_pieces(name, poses, (0, .6, 1))
+                expected = {tuple(row[:3]) for row in known[name]}
+                added = {k: v for k, v in found.items() if k not in expected}
+                self.assertFalse(added, f'{name}: {added}')
+                self.assertFalse(expected - found.keys(),
+                                 f'{name}: fixed, remove from ride-warp-pieces.json: {expected - found.keys()}')
+
     @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
         found = failures(('persian',), ('walk', 'run', 'look_up'), (0, .3, 1))
