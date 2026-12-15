@@ -44,6 +44,10 @@ jobs:
         run: python3 tests/test_yarn.py
       - name: Build the package
         run: bash build.sh
+      - name: Python regression tests
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q tests
       - name: Packaged shader size gate (60 KiB)
         run: python3 scripts/shader-size.py dist/pkg/pointer-cat.wgsl dist/pkg/cat-still.wgsl
       - name: Preserve coat previews
