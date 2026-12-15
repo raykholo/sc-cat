@@ -37,3 +37,5 @@ docs/coat-mask.md	belly, the Persian's fur moves with it and passes	A clause wit
 docs/coat-mask.md	mask, and its frontal head and ruff	Two clauses; "frontal head and ruff" is a pair.
 src/coat.wgsl	head, its ears and whiskers	Appositive: the head, with its own pair of ears and whiskers.
 tests/test_outline.py	out, so a stray speck or a	A result clause with an either/or pair.
+art/hole-study/hole.py	corners, for display and a	A two-item purpose clause: for display and a sanity check.
+art/treat-study/studies.py	it, now and then	"Now and then" is an idiom, not a list.
