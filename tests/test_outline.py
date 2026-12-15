@@ -113,6 +113,27 @@ KNOWN_WARP_PIECES = {
 
 
 class OutlineTests(unittest.TestCase):
+    def test_lean_tail_root_is_closed(self):
+        from tail_root import contacts, join_pixels
+        layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
+        w, _, atlas = p.image.read(ROOT/'src/cat-atlas.png')
+        _, _, mask = p.image.read(ROOT/'src/cat-mask.png')
+        width, height = layout['cell_px']
+        checked = 0
+        for animation in layout['animations']:
+            for n in range(animation['first'], animation['first']+animation['frames']):
+                joins = contacts(mask, w, layout, n, atlas)
+                if not joins:
+                    continue
+                checked += 1
+                points = join_pixels(p, joins, width, height, 0, p.body_bounds[n])
+                for name in ('default', 'tuxedo', 'persian'):
+                    raw = p.frame(p.check.load(ROOT/f'coats/{name}.json'), n, w,
+                                  atlas, mask, layout, 0)
+                    gaps = [(x, y) for x, y in points if raw[(y*width+x)*4+3] < ALPHA]
+                    self.assertFalse(gaps, f'{name} {animation["name"]} frame {n}: {gaps[:10]}')
+        self.assertGreater(checked, 0, 'mask must contain tail/body contacts')
+
     # Known faults, each fixed by its own change; remove the marker with the fix (an unexpected pass fails).
     def test_lean_sit_tail_tip_leaves_no_paw_speck(self):
         # The tail is drawn across the front paw; the cut-off paw tip now leans with the tail.
