@@ -9,6 +9,8 @@ if [ ! -f src/cat-mask.png ] || [ art/coat_mask.py -nt src/cat-mask.png ] || [ a
     python3 art/make_cat.py .lane --mask-only
     cp .lane/cat-mask.png src/cat-mask.png
 fi
+# Repack both shipped images without changing any RGBA bytes (including alpha-zero data).
+python3 scripts/coat-image.py src/cat-mask.png src/cat-atlas.png
 python3 scripts/chonk-bounds.py
 python3 tests/test_coats.py
 for coat in coats/*.json; do
