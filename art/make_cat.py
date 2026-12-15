@@ -316,6 +316,13 @@ def head(svg, cx, cy, tilt=0.0, eyes="open", ear_l=0.0, ear_r=0.0, scale=1.0, mo
     marks = []
     for k, dx in enumerate((-3.0, 1.0, 5.0)):
         marks.append(f'<path d="M{cx+dx*scale:.2f},{cy-r*1.0:.2f} Q{cx+(dx+0.8)*scale:.2f},{cy-r*0.72:.2f} {cx+(dx+0.2)*scale:.2f},{cy-r*0.5:.2f}" stroke="{STRIPE}" stroke-width="{2.0*scale:.2f}" fill="none" stroke-linecap="round"/>')
+    # Mask-only blaze follows the head's scale, tilt, and clipping on every pose.
+    if getattr(svg, 'coat_mask', False):
+        d = (f'M{cx+5*scale},{cy+6*scale} '
+             f'Q{cx+8*scale},{cy-2*scale} {cx+8*scale},{cy-10*scale} '
+             f'Q{cx+10*scale},{cy-5*scale} {cx+13*scale},{cy+3*scale} '
+             f'Q{cx+10*scale},{cy+8*scale} {cx+5*scale},{cy+6*scale} Z')
+        marks.append(f'<path d="{d}" fill="#050000"/>')
     # white muzzle
     mx, my = cx + 7.5 * scale, cy + 4.5 * scale
     marks.append(f'<ellipse cx="{mx:.2f}" cy="{my:.2f}" rx="{6.8*scale:.2f}" ry="{5.0*scale:.2f}" fill="{WHITE}"/>')
@@ -345,7 +352,79 @@ def head(svg, cx, cy, tilt=0.0, eyes="open", ear_l=0.0, ear_r=0.0, scale=1.0, mo
     for k, (dy, a) in enumerate(((0.6, -4), (2.0, 2), (3.4, 8))):
         x0, y0 = nx - 3.0 * scale, ny + dy * scale
         out.append(f'<path d="M{x0:.2f},{y0:.2f} q{7*scale:.2f},{(a*0.25-1)*scale:.2f} {11*scale:.2f},{a*0.45*scale:.2f}" stroke="{LINE}" stroke-width="0.45" fill="none" opacity="0.7" stroke-linecap="round"/>')
-    svg.body.append(f"<g {rot}>" + "".join(out) + "</g>")
+    eye_state = 3 if (mouth or tongue) else {"open": 0, "half": 1}.get(eyes, 2)
+    mark = f'data-head="{cx:.3f} {cy:.3f} {scale:.4f} {eye_state}"'
+    svg.body.append(f"<g {rot} {mark}>" + "".join(out) + "</g>")
+
+
+# ---------- the Persian head ----------
+# A frontal head with its chest ruff, in its own atlas cells.  The shader lays it over the house head of
+# every pose.  PERSIAN_AT is the cell point of the skull centre and PERSIAN_K the scale the cells are drawn at.
+PERSIAN_AT = (85.0, 48.0)
+PERSIAN_K = 1.2
+# The cells are drawn in the Persian's own cream and copper, so antialiased edges carry no ginger or green;
+# the coat mask still lets another coat recolour them.
+PERSIAN_FUR, PERSIAN_SHADE, PERSIAN_EYE = "#eee4d8", "#e4d9cc", "#f2a93e"
+PERSIAN_LOCK = "#776655"
+
+
+def persian_head(svg, i):
+    """i: 0 eyes open, 1 half, 2 shut, 3 mouth open."""
+    cx, cy = PERSIAN_AT
+
+    def at(x, y):
+        return f"{cx+x:.2f},{cy+y:.2f}"
+
+    fur = svg.grad(PERSIAN_FUR, PERSIAN_SHADE)
+    # ears: small and round, low on the sides of the head; the head's fur covers their roots
+    for d in (-1, 1):
+        svg.path(f"M{at(d*10, -11.5)} Q{at(d*19.5, -17.5)} {at(d*22, -12)} Q{at(d*23.6, -7.4)} {at(d*16.5, -1)} Z", fur)
+        svg.path(f"M{at(d*14.6, -11)} Q{at(d*19, -14)} {at(d*20.2, -11)} Q{at(d*21, -8.6)} {at(d*17.6, -5.6)} "
+                 f"Q{at(d*17.4, -10)} {at(d*14.6, -11)} Z", PINK, stroke=None)
+    # head and ruff are one outline, so the cream runs unbroken from the cheeks to the chest.  Each entry is
+    # (bulge x, bulge y, end x, end y): rounded tufts of uneven size, right side from the crown to the chest.
+    crown = (13.5, -13)
+    right = [(18.6, -7.5, 17.8, -1.5), (22.6, 1, 19.6, 4.6), (23.8, 8.6, 19, 10.4), (24.6, 15.4, 17.6, 15.6),
+             (21.4, 22.6, 13, 20.4), (13.6, 27.4, 6.4, 23.8)]
+    left = [(18.2, -7.8, 17.6, -2), (22, 0.4, 19.8, 4), (24.8, 8, 19.4, 11), (23, 15.2, 18.4, 15),
+            (22.6, 22.2, 13.8, 20), (14.6, 26.6, 7, 23.4)]
+    d = f"M{at(-crown[0], crown[1])} Q{at(0, -19.6)} {at(*crown)}"
+    d += "".join(f" Q{at(a, b)} {at(x, y)}" for a, b, x, y in right)
+    d += f" Q{at(2.8, 29.6)} {at(-1, 24.4)} Q{at(-3.6, 27.8)} {at(-7, 23.4)}"
+    back = [(-left[k][2], left[k][3]) for k in range(len(left))]
+    for k in range(len(left) - 1, -1, -1):
+        end = back[k - 1] if k else (-crown[0], crown[1])
+        d += f" Q{at(-left[k][0], left[k][1])} {at(*end)}"
+    svg.path(d + " Z", fur)
+    # a few soft locks inside the fur
+    lock = PERSIAN_LOCK
+    for x0, y0, qx, qy, x1, y1 in ((-17, 8, -16, 12, -12.5, 13), (16.5, 9.5, 15.5, 13.5, 11.5, 14), (-10, 16, -9, 19.5, -6, 20),
+                                   (9.5, 16.5, 8, 19.5, 5, 19.5), (-2.5, 16.5, -0.5, 20, 2.5, 17)):
+        svg.path(f"M{at(x0, y0)} Q{at(qx, qy)} {at(x1, y1)}", "none", stroke=lock, sw=0.9)
+    # round cheek pads under a short muzzle
+    for d in (-1, 1):
+        svg.path(f"M{at(d*12.6, 4.4)} Q{at(d*11.5, 11.4)} {at(d*4.2, 11)} Q{at(d*1.4, 10.6)} {at(0, 8.6)}", "none", stroke=lock, sw=0.8)
+    eyes = ("open", "half", "closed", "half")[i]
+    for d in (-1, 1):
+        ex, ey = cx + d * 7.4, cy - 1.2
+        if eyes == "open":
+            svg.body.append(f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="4.3" fill="{PERSIAN_EYE}" stroke="{LINE}" stroke-width="0.9"/>')
+            svg.body.append(f'<ellipse cx="{ex:.2f}" cy="{ey+0.1:.2f}" rx="1.9" ry="2.8" fill="{PUPIL}"/>')
+            svg.body.append(f'<circle cx="{ex+1.2:.2f}" cy="{ey-1.5:.2f}" r="1.15" fill="#ffffff"/>')
+            svg.path(f"M{ex-4.7:.2f},{ey-0.8:.2f} Q{ex:.2f},{ey-7.0:.2f} {ex+4.7:.2f},{ey-0.8:.2f}", "none", sw=0.9)
+        else:
+            drop = 2.4 if eyes == "half" else 3.0
+            svg.path(f"M{ex-4.2:.2f},{ey:.2f} Q{ex:.2f},{ey+drop:.2f} {ex+4.2:.2f},{ey:.2f}", "none", sw=1.1)
+            if eyes == "half":
+                svg.path(f"M{ex-3.6:.2f},{ey-0.5:.2f} Q{ex:.2f},{ey-1.6:.2f} {ex+3.6:.2f},{ey-0.5:.2f}", "none", sw=0.7)
+    # small nose high between the eyes, a short muzzle under it
+    svg.path(f"M{cx-2.1:.2f},{cy+1.2:.2f} Q{cx:.2f},{cy+0.3:.2f} {cx+2.1:.2f},{cy+1.2:.2f} L{cx:.2f},{cy+3.3:.2f} Z", NOSE, sw=0.6)
+    if i == 3:
+        svg.path(f"M{cx-2.6:.2f},{cy+5.4:.2f} Q{cx:.2f},{cy+11.6:.2f} {cx+2.6:.2f},{cy+5.4:.2f} Q{cx:.2f},{cy+4.4:.2f} {cx-2.6:.2f},{cy+5.4:.2f} Z", PINK, sw=0.7)
+    svg.path(f"M{cx:.2f},{cy+3.3:.2f} L{cx:.2f},{cy+4.8:.2f} M{cx-3.6:.2f},{cy+5.0:.2f} Q{cx-1.8:.2f},{cy+6.8:.2f} {cx:.2f},{cy+4.8:.2f} Q{cx+1.8:.2f},{cy+6.8:.2f} {cx+3.6:.2f},{cy+5.0:.2f}", "none", sw=0.8)
+    for d in (-1, 1):
+        for dy, a in ((3.6, -2.0), (5.6, 0.6), (7.6, 3.2)):
+            svg.body.append(f'<path d="M{cx+d*7.5:.2f},{cy+dy:.2f} q{d*8:.2f},{a*0.25-1:.2f} {d*15.5:.2f},{a:.2f}" stroke="{LINE}" stroke-width="0.5" fill="none" opacity="0.6" stroke-linecap="round"/>')
 
 
 # ---------- gait kinematics ----------
@@ -733,7 +812,7 @@ def stretch(svg, i):
 
 # ---------- curl up to sleep ----------
 def curl_cat(svg, c, br=0.0, tw=0.0):
-    """c = 0 loaf, 0.5 half curled, 1 curled with the tail over the nose; br breathes; tw twitches an ear."""
+    """c = 0 loaf, 0.5 half curled, 1 curled with the tail tucked under the chin; br breathes; tw twitches an ear."""
     cx = 86.0
     ry = 14.8 + 4.5 * c
     rx = 34.5 - 5.0 * c
@@ -762,12 +841,12 @@ def curl_cat(svg, c, br=0.0, tw=0.0):
     inner2.n = svg.n + 900
     paws = path_from(ellipse_pts(cx + 29, cy + ry * 0.78, 8.2, 3.4))
     svg.path(paws, WHITE)
+    # tail: along the ground and round the front of the paws, its tip tucked under the chin. It is
+    # drawn before the head, so the face (closed eyes, nose) always shows above it.
+    wrap = [(cx - 31, cy + 5.0), (cx - 20, cy + ry * 0.8 - 3.5), (cx + 4, cy + ry * 0.8 - 3.2), (cx + 26, cy + ry * 0.8 - 3.6)]
+    tip = (cx + lerp(30.0, 36.0, c), cy + ry * 0.8 - lerp(3.5, 5.5, c))
+    tail(svg, (cx - 30, cy + 3.0), wrap[1:] + [tip], w=6.4)
     head(svg, hx, hy, tilt=lerp(-2.0, 38.0, c), eyes="half" if c < 0.2 else "closed", ear_l=tw * 0.4 - 4 * c, ear_r=tw - 5 * c, scale=0.98)
-    # tail: along the ground, round the front, tip over the nose
-    wrap = [(cx - 31, cy + 5.0), (cx - 20, cy + ry * 0.8 - 3.5), (cx + 4, cy + ry * 0.8 - 3.2), (cx + 30, cy + ry * 0.8 - 3.5)]
-    tip = (cx + 41, lerp(cy + ry * 0.8 - 3.5, cy - 3.0, c))
-    pts = [(lerp(wp[0], wp[0], c), wp[1]) for wp in wrap] + [tip]
-    tail(svg, (cx - 30, cy + 3.0), pts[1:], w=6.4)
 
 
 def nap(svg, i):
@@ -1261,6 +1340,14 @@ def lookup(svg, i):
     sit_cat(svg, **LOOK_POSES[i])
 
 
+def look_up(svg, i):
+    """Sitting awake, watching Save overhead, with the tail around the paws."""
+    sit_cat(svg, eyes="closed" if i == 2 else "open", tilt=-38.0,
+            ears=(0.0, 0.0), hdx=-2.0, hdy=-2.0,
+            tail_tip=(25.0, 92.0 if i == 3 else 99.0))
+
+
+
 # ---------- the treat (a fish-shaped biscuit) and the food bowl ----------
 # Both are small objects drawn big in the cell: the treat at 3x (a host draws it at size x 0.4), the bowl at 1x.
 BISCUIT_TOP, BISCUIT_BOT, BISCUIT_LINE = "#efc271", "#d19a45", "#6e4119"
@@ -1462,15 +1549,29 @@ def side_walk(svg, i):
     draw_gait(svg, g, i / g.N, kind="side")
 
 
+def yarn(svg, i):
+    radius = 13 - (i // 4)*2
+    angle = (i % 4)*90
+    svg.body.append(f'<g transform="rotate({angle} 85 55)">')
+    svg.body.append(f'<circle cx="85" cy="55" r="{radius}" fill="#b060bc" stroke="#543653" stroke-width="1.5"/>')
+    for offset in (-6, 0, 6):
+        svg.path(f'M {85-radius+2} {55+offset} Q 85 {43+offset} {85+radius-2} {55+offset}', 'none', '#ecd0ed', 1.4)
+    svg.body.append('</g>')
+
+def thread(svg, i):
+    svg.path('M 65 55 Q 75 49 85 55 T 105 55', 'none', '#b060bc', 1.5)
+
+
 DRAW = {
+    "yarn": yarn, "thread": thread,
     "walk": gait_draw("walk"), "run": gait_draw("run"), "stalk": gait_draw("stalk"),
     "side": side_walk, "corner": corner, "pounce": pounce, "pounce_push": lambda svg, i: pounce(svg, 12),
     "ride_notice": ride_notice, "ride_hop": ride_hop, "ride_dangle": ride_dangle, "ride_release": ride_release, "ride_twist": ride_twist,
     "ride_land": ride_land, "ride_shake": ride_shake, "peer": peer, "duck": duck, "tail_up": tail_up, "peek": peek, "bat": bat, "watch": watch, "flick": flick, "eat": eat, "happy": happy, "lookup": lookup, "treat": treat, "bowl": bowl, "sit": sit, "loaf": loaf, "groom": groom, "stretch": stretch, "nap": nap,
-    "nook": nook, "tbat": tbat, "toy": toy,
+    "look_up": look_up, "nook": nook, "tbat": tbat, "toy": toy, "persian_head": persian_head,
 }
 # scale and the rig x that is centred in the cell, per animation
-SIZE = {"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot), "walk": (GAITS["walk"].scale, GAITS["walk"].pivot), "run": (GAITS["run"].scale, GAITS["run"].pivot),
+SIZE = {"yarn": (1.0, 85.0), "thread": (1.0, 85.0),"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot), "walk": (GAITS["walk"].scale, GAITS["walk"].pivot), "run": (GAITS["run"].scale, GAITS["run"].pivot),
         "stalk": (GAITS["stalk"].scale, GAITS["stalk"].pivot),
         "pounce": (1.12, 82.0), "pounce_push": (1.12, 82.0),
         **{k: (1.0, 85.0) for k in ("ride_notice", "ride_hop", "ride_dangle", "ride_release", "ride_twist", "ride_land", "ride_shake")}, "sit": (1.2, 88.0), "loaf": (1.2, 90.0), "groom": (1.2, 90.0),
@@ -1478,7 +1579,7 @@ SIZE = {"corner": (1.0, 85.0), "side": (GAITS["walk"].scale, GAITS["walk"].pivot
         "peer": (1.15, 92.0), "duck": (0.82, 85.0), "tail_up": (1.2, 85.0), "peek": (1.2, 85.0),
         "bat": (1.2, 88.0), "watch": (1.2, 88.0), "flick": (1.2, 88.0),
         "eat": (1.15, 92.0), "happy": (1.2, 88.0), "lookup": (1.2, 88.0), "treat": (1.0, 85.0), "bowl": (1.0, 85.0),
-        "nook": (1.0, 85.0), "tbat": (1.15, 92.0), "toy": (1.0, 85.0)}
+        "look_up": (1.2, 88.0), "nook": (1.0, 85.0), "tbat": (1.15, 92.0), "toy": (1.0, 85.0), "persian_head": (PERSIAN_K, 85.0)}
 
 
 def frame_list():
@@ -1487,6 +1588,69 @@ def frame_list():
         assert a["first"] == len(out), (a["name"], a["first"], len(out))
         for i in range(a["frames"]):
             out.append((a["name"], i))
+    return out
+
+
+# ---------- where the heads are ----------
+def head_anchors():
+    """Per cell (cell px x, cell px y, degrees clockwise, scale relative to the drawn rig, eye state) of the
+    head, or None: composed from the transforms of the drawing itself, so it follows every pose."""
+    import re
+    import xml.etree.ElementTree as ET
+
+    def mul(m, n):
+        a, b, c, d, e, f = m
+        g, h, i, j, k, l = n
+        return (a*g + c*h, b*g + d*h, a*i + c*j, b*i + d*j, a*k + c*l + e, b*k + d*l + f)
+
+    def parse(text):
+        m = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        for kind, args in re.findall(r"(\w+)\(([^)]*)\)", text):
+            v = [float(x) for x in args.replace(",", " ").split()]
+            if kind == "translate":
+                m = mul(m, (1, 0, 0, 1, v[0], v[1] if len(v) > 1 else 0))
+            elif kind == "scale":
+                m = mul(m, (v[0], 0, 0, v[1] if len(v) > 1 else v[0], 0, 0))
+            elif kind == "rotate":
+                c, s_ = math.cos(math.radians(v[0])), math.sin(math.radians(v[0]))
+                t = (c, s_, -s_, c, 0, 0)
+                if len(v) == 3:
+                    t = mul(mul((1, 0, 0, 1, v[1], v[2]), t), (1, 0, 0, 1, -v[1], -v[2]))
+                m = mul(m, t)
+            else:
+                raise ValueError(kind)
+        return m
+
+    def find(el, m):
+        m = mul(m, parse(el.get("transform", "")))
+        if el.get("data-head"):
+            return m, [float(x) for x in el.get("data-head").split()]
+        for child in el:
+            got = find(child, m)
+            if got:
+                return got
+
+    out = []
+    for name, i in frame_list():
+        if name == "persian_head":
+            out.append(None)
+            continue
+        svg = Svg()
+        DRAW[name](svg, i)
+        got = find(ET.fromstring(svg.text(*SIZE[name])), (S, 0, 0, S, 0, 0))
+        if not got:
+            out.append(None)
+            continue
+        m, (cx, cy, k, eyes) = got
+        # the skull centre sits a little forward of the house head's
+        x = m[0] * (cx + 1.5 * k) + m[2] * (cy + 0.5 * k) + m[4]
+        y = m[1] * (cx + 1.5 * k) + m[3] * (cy + 0.5 * k) + m[5]
+        ang = math.degrees(math.atan2(m[1], m[0]))
+        if m[0] * m[3] - m[1] * m[2] < 0:   # rolled onto its back
+            ang += 180
+        size = math.hypot(m[0], m[1]) * k / (S * PERSIAN_K)
+        y = min(y, GROUND * S - 42 * size)   # a curled or lowered head keeps its ruff above the floor
+        out.append((x, y, ang, size, int(eyes)))
     return out
 
 
@@ -1538,8 +1702,10 @@ def checks():
         if n == "walk":
             assert min(r["down"]) >= 2, r["down"]
             assert abs(g.speed * 0.66 - 42.0) < 0.05, "walk must match the shader's 42 pt/s at the default size"
+    # Appending look_up needs 25 rows (4125 px); keep the existing cells in place.
+    # The atlas now uses the 8192 px texture tier.
     # layout bookkeeping
-    assert LAYOUT["columns"] * LAYOUT["cell_px"][0] <= 4096 and (len(frame_list()) + LAYOUT["columns"] - 1) // LAYOUT["columns"] * LAYOUT["cell_px"][1] <= 4096
+    assert LAYOUT["columns"] * LAYOUT["cell_px"][0] <= 8192 and (len(frame_list()) + LAYOUT["columns"] - 1) // LAYOUT["columns"] * LAYOUT["cell_px"][1] <= 8192
 
 
 def render_frame(fd, n, name, i):
@@ -1627,5 +1793,14 @@ def main(out, only=None):
 if __name__ == "__main__":
     if len(sys.argv) > 4 and sys.argv[2] == "--append":
         append(sys.argv[1], sys.argv[3], int(sys.argv[4]))
+        from coat_mask import render
+        render(sys.modules[__name__], sys.argv[1])
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "--mask-only":
+        from coat_mask import render
+        render(sys.modules[__name__], sys.argv[1])
         sys.exit(0)
     main(sys.argv[1] if len(sys.argv) > 1 else "out", set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None)
+
+    from coat_mask import render
+    render(sys.modules[__name__], sys.argv[1] if len(sys.argv) > 1 else "out")

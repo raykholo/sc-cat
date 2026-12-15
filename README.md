@@ -1,16 +1,19 @@
 # sc-cat: the SolidCat cat plugin
 
-A ginger cat that lives along the bottom of the SolidCraft view while you work.
+A ginger cat that roams around the SolidCraft window while you work.
 
 ![SolidCat sees the pointer resting nearby, crouches, wiggles, and pounces](media/pounce.gif)
 
-## What it does
+## What the cat does
 
-- **Visits now and then.** It walks in, finds a free spot along the bottom of the view (never on top
-  of a panel or toolbar, sometimes right beside one), and sits down.
+The agent cat puts its paw at each agent stop and taps when the agent clicks.
+Choose chase to keep the purple arrow: the cat follows it only after your pointer is idle for 3 seconds.
+
+- **Around the window.** With energy above calm, the cat follows the pointer along the bottom and up panel sides or view edges to walk on ledges and beneath the ribbon, with its paws on the top edge. It hops over bars and the view gizmo. When the pointer rests it sits on the nearest reachable surface, occasionally wanders with a pace set by its energy, and waits for quiet before napping.
 - **Passes the time like a cat.** It grooms (licks a paw, wipes its face), loafs with its paws tucked
   in, stretches front and back, and gives the occasional slow blink. After a long while it curls up
-  to sleep with its tail over its nose, then gets up, stretches, and wanders off.
+  to sleep with its tail tucked under its chin, then gets up, stretches, and wanders off.
+- **Reminds you to save.** On a reminder from the host, it walks beneath Save. It sits awake and looks up at the button.
 - **Notices the pointer.** Its ears turn toward the pointer and its tail flicks when it's close.
 - **Plays, once a visit.** When the pointer rests low in an empty part of the view, the cat watches it
   for a moment, then either walks over and sits beside it, or crouches, wiggles, and pounces.
@@ -53,6 +56,31 @@ SolidCraft release includes it, SolidCraft will not load this plugin.
 
 Overlays never appear in renders or exports.
 
+## Chonk and breeds
+
+In SolidCat, open **Preferences > Cat**. Use the chonk slider to go from lean
+(0) through the original shape (0.3) to maximum chonk (1). Choose a preset in
+**Cat coat**, or choose **From file…** for [your own coat](docs/your-own-cat.md).
+
+![Lean, original, and maximum chonk](docs/img/chonk.png)
+
+See it moving: [lean](media/chonk-lean.gif), [original](media/chonk-default.gif),
+and [maximum chonk](media/chonk-max.gif).
+
+| Persian: long fur and a fluffy tail | Scottish Fold: folded ears |
+|---|---|
+| ![Persian](docs/img/persian.png) | ![Scottish Fold](docs/img/scottish-fold.png) |
+| [Animation](media/breed-persian.gif) | [Animation](media/breed-scottish-fold.gif) |
+
+Plugin hosts set palette slot 15 to `(chonk, breed ID, size multiplier, 0)`.
+Breed IDs are house 0, Persian 1, and Scottish Fold 2.
+Unknown breed IDs use the house shape.
+Use chonk 0–1 and size 0.5–2; send size 1 for a regular house cat, including a
+lean one. The overlay's separate **Size** setting is 0.25–1.5 (default 0.66),
+and multiplies the coat size. Both animated and still overlays use these inputs.
+See the [host contract](docs/host-contract.md#palette-slot-15-shape-settings)
+for old-host defaults.
+
 ## How it's made
 
 All art is original and drawn by script: `art/make_cat.py` builds every frame from a simple vector
@@ -65,6 +93,10 @@ in `src/cat-*.wgsl`) runs the cat's behavior and picks each frame.
 The SolidCat app bundles this same package, built by `build.sh` from this source, as a built-in plugin: one
 cat, the same one whether you install it in SolidCraft or open SolidCat.
 
+## Host contract
+
+We describe the shader inputs and optional host behaviours in [the host contract](docs/host-contract.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
@@ -74,3 +106,9 @@ MIT. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
 [SolidCat](https://github.com/raykholo/solidcat) is a whole build of SolidCraft with this cat bundled as a
 built-in plugin. It adds a Cat Tree navigator and a cat theme too. Try it in your browser:
 **https://raykholo.github.io/solidcat/**
+
+## What the cat does
+
+SolidCat walks, rests, and plays beside your work. You can give it the colours of your own cat with a small coat file: [Your own cat](docs/your-own-cat.md).
+
+Yarn play uses a draggable ball with a trailing thread; its harness recording is pending host input support.

@@ -1,0 +1,65 @@
+name: Check
+
+# Builds the package and runs SolidCat's own plugin checks on it (`solidcraft-cli plugin check`,
+# the code Install runs, which also compiles each shader against the host's real prelude), so a
+# package the app would refuse never ships. The CLI is built from the SolidCat line of the
+# SolidCraft fork (shaders@0.3, the view overlay, is not in a SolidCraft release yet). Also the
+# Oxford check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: The raykholo/solidcraft branch or commit whose plugin check to run
+        default: cat
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serial commas in our English text
+        run: python3 scripts/oxford-check.py
+      - name: Placement regression with SolidCat edges
+        run: python3 scripts/placement-sim.py
+      - name: Install atlas renderer
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - name: ImageMagick compatibility
+        run: |
+          if ! command -v magick; then
+            mkdir -p .lane/bin
+            printf '#!/bin/sh\nexec convert "$@"\n' > .lane/bin/magick
+            chmod +x .lane/bin/magick
+            echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Agent paw placement regression
+        run: python3 scripts/agent-placement-sim.py
+      - name: Yarn throw regression
+        run: python3 tests/test_yarn.py
+      - name: Build the package
+        run: bash build.sh
+      - name: Packaged shader size gate (60 KiB)
+        run: python3 scripts/shader-size.py dist/pkg/pointer-cat.wgsl dist/pkg/cat-still.wgsl
+      - name: Preserve coat previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: coat-previews
+          path: dist/coat-previews/
+      - uses: actions/checkout@v4
+        with:
+          repository: raykholo/solidcraft
+          ref: ${{ inputs.host || 'cat' }}
+          path: host
+      - name: Build SolidCat's solidcraft-cli
+        working-directory: host
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p solidcraft-cli --locked
+      - name: SolidCat's plugin check on the built package
+        run: host/target/debug/solidcraft-cli plugin check dist/cat-chases-mouse.zip
