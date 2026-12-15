@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'd73cc5f88e7aff354cc6e4d7f1fd220b4bca9e7c6d813578e3adf3d50dd0056e'
+COAT_WGSL_SHA256 = '0c9e58492575505d279023c26ada5882a44062c90769bdbfb32e62ed65f3443a'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -56,6 +56,7 @@ def chonk_source(x,y,cw,ch,mask_at,amount=.3,size=1,bounds=(0,0,0,0)):
 def art_region(x,y,mask_at):
  m=mask_at(x,y)
  if m[0]: return m[1]&3
+ if m[1]&4: return m[1]>>3&3
  cache=getattr(mask_at,"regions",None)
  key=(round(x),round(y))
  if cache is not None and key in cache: return cache[key]

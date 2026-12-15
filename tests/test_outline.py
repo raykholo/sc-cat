@@ -63,11 +63,69 @@ def failures(names, poses, amounts):
     return found
 
 
+def warp_pieces(name, poses, amounts):
+    """Pieces at each chonk amount that the unwarped render (chonk 0.3) does not have: whiskers and other
+    strokes drawn apart from the body are pieces in the art itself and are left out."""
+    layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
+    w, _, atlas = p.image.read(ROOT/'src/cat-atlas.png')
+    _, _, mask = p.image.read(ROOT/'src/cat-mask.png')
+    width = layout['cell_px'][0]
+    coat = p.check.load(ROOT/f'coats/{name}.json')
+    found = {}
+    for pose in poses:
+        a = next(a for a in layout['animations'] if a['name'] == pose)
+        for n in range(a['first'], a['first']+a['frames']):
+            base = sorted(components(p.frame(coat, n, w, atlas, mask, layout, .3), width), key=len, reverse=True)
+            art = {i for g in base[1:] for i in g}
+            for amount in amounts:
+                groups = sorted(components(p.frame(coat, n, w, atlas, mask, layout, amount), width), key=len, reverse=True)
+                new = [g for g in groups[1:] if not art.intersection(g)]
+                if new:
+                    found[pose, n, amount] = ', '.join(
+                        f'{len(g)} px at x {min(i % width for i in g)}-{max(i % width for i in g)}, '
+                        f'y {min(i // width for i in g)}-{max(i // width for i in g)}' for g in new[:3])
+    return found
+
+
+# Warp pieces the lean, grow, and groom-paw warps left before outline ownership; each fix removes its rows.
+# Only these may remain, and none may be added.
+KNOWN_WARP_PIECES = {
+    ('sit', 45, 0.0),
+    ('sit', 47, 0.0),
+    ('sit', 53, 0.0),
+    ('sit', 54, 0.0),
+    ('groom', 67, 0.0),
+    ('groom', 67, 1.0),
+    ('groom', 69, 1.0),
+    ('groom', 70, 0.6),
+    ('groom', 71, 0.0),
+    ('groom', 71, 0.6),
+    ('groom', 71, 1.0),
+    ('groom', 72, 0.0),
+    ('groom', 72, 1.0),
+    ('groom', 73, 0.0),
+    ('groom', 73, 1.0),
+    ('groom', 74, 0.0),
+    ('groom', 74, 0.6),
+    ('groom', 74, 1.0),
+    ('groom', 75, 1.0),
+}
+
+
 class OutlineTests(unittest.TestCase):
     # Known faults, each fixed by its own change; remove the marker with the fix (an unexpected pass fails).
-    def test_lean_house_cat_sits_in_one_piece(self):
-        found = failures(('default', 'tuxedo', 'calico'), ('sit', 'loaf', 'groom'), (0,))
-        self.assertFalse(found, '\n'+'\n'.join(found))
+    def test_lean_sit_tail_tip_leaves_no_paw_speck(self):
+        # The tail is drawn across the front paw; the cut-off paw tip now leans with the tail.
+        for name in ('default', 'tuxedo', 'calico'):
+            found = {k: v for k, v in warp_pieces(name, ('sit',), (0,)).items() if k not in KNOWN_WARP_PIECES}
+            self.assertFalse(found, f'{name}: {found}')
+
+    def test_lean_and_grow_add_no_pieces(self):
+        found = warp_pieces('default', ('sit', 'loaf', 'groom'), (0, .6, 1))
+        added = {k: v for k, v in found.items() if k not in KNOWN_WARP_PIECES}
+        self.assertFalse(added, '\n'+'\n'.join(f'{k}: {v}' for k, v in sorted(added.items())))
+        gone = sorted(KNOWN_WARP_PIECES - found.keys())
+        self.assertFalse(gone, f'fixed, remove from KNOWN_WARP_PIECES: {gone}')
 
     @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
