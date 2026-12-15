@@ -127,6 +127,15 @@ class OutlineTests(unittest.TestCase):
         gone = sorted(KNOWN_WARP_PIECES - found.keys())
         self.assertFalse(gone, f'fixed, remove from KNOWN_WARP_PIECES: {gone}')
 
+    def test_tree_and_prop_warps_add_no_pieces(self):
+        # Baseline measurements are retained for review; this smaller list is the ratchet.
+        known = json.loads((ROOT/'tests/tree-warp-after.json').read_text())
+        for name in ('default', 'persian'):
+            found = warp_pieces(name, ('yarn', 'thread', 'toy', 'side', 'corner', 'nook', 'tbat'), (0, .6, 1))
+            expected = {tuple(row[:3]) for row in known[name]}
+            self.assertFalse(found.keys() - expected, f'{name}: new pieces: {found.keys() - expected}')
+            self.assertFalse(expected - found.keys(), f'{name}: fixed, remove from tree ratchet: {expected - found.keys()}')
+
     @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
         found = failures(('persian',), ('walk', 'run', 'look_up'), (0, .3, 1))

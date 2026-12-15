@@ -90,3 +90,9 @@ warp displacement.
 The Persian fur edge and head placement, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.
+
+In the vertical `side` cycle, the legs use body ownership: their joins run
+horizontally, so they must travel with the torso rather than the standing-leg
+compositor. The mask generator retains their original leg locations while
+seeding Persian fur, so this ownership does not grow fur around the paws.
+The colour atlas and the shader stay unchanged.
