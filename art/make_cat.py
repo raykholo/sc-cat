@@ -831,7 +831,10 @@ def curl_cat(svg, c, br=0.0, tw=0.0):
         st.append(f'<path d="M{x:.2f},{cy-ry-1:.2f} Q{x+3:.2f},{cy-ry*0.5:.2f} {x+1:.2f},{cy:.2f}" stroke="{STRIPE}" stroke-width="2.6" fill="none" stroke-linecap="round"/>')
     inner.group(st, f'clip-path="url(#{cid})"')
     inner.path(d, "none")
+    # The rear paw is tucked beneath the tail and follows it when the cat leans.
+    inner.body.append('<g data-region="3">' if c == 1 else '<g>')
     inner.path(path_from(ellipse_pts(cx - 24, cy + ry * 0.8, 6.0, 2.8)), WHITE)
+    inner.body.append('</g>')
     svg.defs += inner.defs
     svg.body.append(f"<g {g}>" + "".join(inner.body) + "</g>")
     # head: lifts at c = 0, tucked down onto the forepaws at c = 1
@@ -840,7 +843,10 @@ def curl_cat(svg, c, br=0.0, tw=0.0):
     inner2 = Svg()
     inner2.n = svg.n + 900
     paws = path_from(ellipse_pts(cx + 29, cy + ry * 0.78, 8.2, 3.4))
+    # The forepaw stays with the chin resting on it, including the whisker ink.
+    svg.body.append('<g data-region="0">' if c == 1 else '<g>')
     svg.path(paws, WHITE)
+    svg.body.append('</g>')
     # tail: along the ground and round the front of the paws, its tip tucked under the chin. It is
     # drawn before the head, so the face (closed eyes, nose) always shows above it.
     wrap = [(cx - 31, cy + 5.0), (cx - 20, cy + ry * 0.8 - 3.5), (cx + 4, cy + ry * 0.8 - 3.2), (cx + 26, cy + ry * 0.8 - 3.6)]

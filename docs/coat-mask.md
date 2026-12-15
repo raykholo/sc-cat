@@ -24,7 +24,9 @@ the fluffy edge is `3 - B/32` atlas pixels, and G is 1 for body fur or 3 for
 tail fur. Only the Persian reads them; its tail is not warped by chonk. Where
 chonk moves the belly, the Persian's fur moves with it and passes behind the legs.
 
-The second render uses the same drawing calls, transforms, and clipping. It disables antialiasing and renders outlines as untouched. An outline texel takes the region of the paint it borders when its painted neighbours agree; otherwise the region of the stroke drawn there, or for antialiased fringe the nearest drawn stroke or fill within 2 px. Outlines with no painted texel within 4 px stay unlabelled. Where the tail is drawn across a paw, the small piece of leg it cuts off (under 40 px of paint, touching no body paint) is labelled tail, so the lean warp keeps it tucked under the tail. Each visible region's bounding box supplies its local coordinates; the cat faces right, so u increases leftward. The curved blaze is drawn in the head geometry before the muzzle and facial details, following every head transform. Tail tips are selected within their region. Props and highlights stay untouched. `python3 art/make_cat.py .lane --mask-only` generates only the mask; the ordinary art generation also writes it. Never regenerate the shipped colour atlas merely to update a mask.
+The second render uses the same drawing calls, transforms, and clipping. It disables antialiasing and renders outlines as untouched. An outline texel takes the region of the paint it borders when its painted neighbours agree; otherwise the region of the stroke drawn there, or for antialiased fringe the nearest drawn stroke or fill within 2 px. Outlines with no painted texel within 4 px stay unlabelled, except head strokes
+in the fully curled nap (whiskers), whose drawn owner keeps them attached to the face. Where the tail is drawn across a paw, the small piece of leg it cuts off (under 40 px of paint, touching no body paint) is labelled tail, so the lean warp keeps it tucked under the tail. The curled nap explicitly
+labels its tucked rear paw with the tail; its forepaw with the chin resting on it. Each visible region's bounding box supplies its local coordinates; the cat faces right, so u increases leftward. The curved blaze is drawn in the head geometry before the muzzle and facial details, following every head transform. Tail tips are selected within their region. Props and highlights stay untouched. `python3 art/make_cat.py .lane --mask-only` generates only the mask; the ordinary art generation also writes it. Never regenerate the shipped colour atlas merely to update a mask.
 
 The default coat bypasses all arithmetic. Coats with stripes retain the original colour scaling. Coats without stripes multiply the coat colour by the stripe-free form lightness stored in G. A second colour render with stripe ink removed supplies this lightness, including the underlying gradients, and shadows. White highlights therefore reach the coat colour, while shadows retain relative form shading. For coats with stripes, highlights are bounded below pure white, with a small lift for black fur. Markings use a smooth edge in local coordinates; band width is measured along u. The CPU mirror is `coat()` in `scripts/coat-preview.py`.
 
@@ -60,6 +62,17 @@ across walk, sit, nap, look_up, and loaf at all three chonk values, with both
 omitted and explicit house breed, had zero differences. The build also checks
 all atlas cells against direct atlas reads at default chonk and old-host settings.
 These CPU checks do not replace host GPU rendering checks.
+
+Reduced motion uses `src/cat-still.wgsl`: its overlay always samples `NAP.x + 2`
+(atlas cell 86, the fully curled nap), independent of time. It calls the same
+`coat_sample` as the animated overlay, including breed sampling, and chonk from
+palette slot 15. Lean 0, grow 0.6, and grow 1 therefore use the same warp as
+animated cell 86; 0.3 bypasses it. A zero slot 15.z disables the shader warp for
+old hosts. For that sentinel the CPU mirror takes `amount=0, size=0`.
+The regular `coat-preview.py` contact sheet samples the first nap cell (84),
+so its nap column does not show the reduced motion frame. Use `frame()` with
+cell 86 for the still cat; the outline regression checks this cell for every
+coat at 0, 0.6, and 1.
 
 `bash build.sh` runs `scripts/coat-golden.py` before packaging. Every coat JSON
 (except the schema) is rendered and compared with `tests/golden/<coat>.png`.
