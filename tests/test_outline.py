@@ -112,6 +112,81 @@ KNOWN_WARP_PIECES = {
 }
 
 
+# Persian pieces relative to the same frame at unwarped chonk 0.3.
+# Measured at 0, 0.3 and 1; remove entries whenever mask repairs fix them.
+PERSIAN_OTHER_POSES = ('stalk', 'pounce', 'pounce_push', 'stretch', 'nap', 'side', 'corner')
+KNOWN_PERSIAN_OTHER_WARP_PIECES = {
+    ('stalk', 24, 0),
+    ('stalk', 25, 0),
+    ('stalk', 26, 0),
+    ('stalk', 27, 0),
+    ('stalk', 28, 0),
+    ('stalk', 29, 0),
+    ('stalk', 30, 0),
+    ('stalk', 31, 0),
+    ('stalk', 27, 1),
+    ('pounce', 32, 0),
+    ('pounce', 33, 0),
+    ('pounce', 37, 0),
+    ('pounce', 38, 0),
+    ('pounce', 39, 0),
+    ('pounce', 40, 0),
+    ('pounce', 41, 0),
+    ('pounce', 42, 0),
+    ('pounce', 43, 0),
+    ('pounce', 32, 1),
+    ('pounce', 34, 1),
+    ('pounce', 37, 1),
+    ('pounce_push', 93, 0),
+    ('pounce_push', 93, 1),
+    ('stretch', 76, 0),
+    ('stretch', 77, 0),
+    ('stretch', 78, 0),
+    ('stretch', 79, 0),
+    ('stretch', 80, 0),
+    ('stretch', 81, 0),
+    ('stretch', 82, 0),
+    ('stretch', 83, 0),
+    ('stretch', 79, 1),
+    ('stretch', 80, 1),
+    ('stretch', 81, 1),
+    ('stretch', 82, 1),
+    ('nap', 86, 0),
+    ('nap', 87, 0),
+    ('nap', 88, 0),
+    ('nap', 89, 0),
+    ('nap', 90, 0),
+    ('nap', 91, 0),
+    ('nap', 92, 0),
+    ('side', 94, 0),
+    ('side', 98, 0),
+    ('side', 99, 0),
+    ('side', 100, 0),
+    ('side', 101, 0),
+    ('side', 102, 0),
+    ('side', 103, 0),
+    ('side', 104, 0),
+    ('side', 105, 0),
+    ('side', 106, 0),
+    ('side', 107, 0),
+    ('side', 108, 0),
+    ('side', 109, 0),
+    ('side', 94, 1),
+    ('side', 102, 1),
+    ('side', 103, 1),
+    ('side', 105, 1),
+    ('side', 106, 1),
+    ('side', 108, 1),
+    ('side', 109, 1),
+    ('corner', 110, 0),
+    ('corner', 111, 0),
+    ('corner', 112, 0),
+    ('corner', 110, 1),
+    ('corner', 111, 1),
+    ('corner', 112, 1),
+}
+
+
 class OutlineTests(unittest.TestCase):
     def test_lean_tail_root_is_closed(self):
         from tail_root import contacts, join_pixels
@@ -147,6 +222,13 @@ class OutlineTests(unittest.TestCase):
         self.assertFalse(added, '\n'+'\n'.join(f'{k}: {v}' for k, v in sorted(added.items())))
         gone = sorted(KNOWN_WARP_PIECES - found.keys())
         self.assertFalse(gone, f'fixed, remove from KNOWN_WARP_PIECES: {gone}')
+
+    def test_persian_other_poses_add_no_pieces(self):
+        found = warp_pieces('persian', PERSIAN_OTHER_POSES, (0, .3, 1))
+        added = {k: v for k, v in found.items() if k not in KNOWN_PERSIAN_OTHER_WARP_PIECES}
+        self.assertFalse(added, str(added))
+        gone = sorted(KNOWN_PERSIAN_OTHER_WARP_PIECES - found.keys())
+        self.assertFalse(gone, f'fixed, remove from KNOWN_PERSIAN_OTHER_WARP_PIECES: {gone}')
 
     @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
