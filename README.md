@@ -67,6 +67,9 @@ In SolidCat, open **Preferences > Cat**. Use the chonk slider to go from lean
 See it moving: [lean](media/chonk-lean.gif), [original](media/chonk-default.gif),
 and [maximum chonk](media/chonk-max.gif).
 
+See [Chonk and warp pieces](docs/chonk.md) for the warp, leg layering, outline
+ownership, and regression measurements.
+
 | Persian: long fur and a fluffy tail | Scottish Fold: folded ears |
 |---|---|
 | ![Persian](docs/img/persian.png) | ![Scottish Fold](docs/img/scottish-fold.png) |
