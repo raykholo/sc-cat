@@ -187,6 +187,72 @@ KNOWN_PERSIAN_OTHER_WARP_PIECES = {
 }
 
 
+FOOD_POSES = ('eat', 'happy', 'lookup', 'treat', 'bowl', 'bat', 'watch', 'flick',
+              'peer', 'duck', 'tail_up', 'peek')
+# Measured before excluding prop cells from the coat mask: 40 default and 18 Persian rows.
+# The two lean treat rows per coat are fixed; remove other rows as their data improves.
+KNOWN_FOOD_WARP_PIECES = {
+    'default': {
+        ('bat', 157, 0),
+        ('bat', 158, 0),
+        ('bat', 158, 0.6),
+        ('bat', 158, 1),
+        ('bat', 159, 0.6),
+        ('bat', 159, 1),
+        ('bat', 160, 0),
+        ('bat', 160, 0.6),
+        ('bat', 160, 1),
+        ('duck', 144, 0),
+        ('duck', 145, 0),
+        ('duck', 146, 1),
+        ('eat', 167, 0),
+        ('eat', 167, 0.6),
+        ('eat', 167, 1),
+        ('eat', 168, 0),
+        ('eat', 168, 0.6),
+        ('eat', 168, 1),
+        ('eat', 169, 0),
+        ('eat', 169, 0.6),
+        ('eat', 169, 1),
+        ('flick', 164, 0),
+        ('flick', 165, 0),
+        ('happy', 170, 0),
+        ('happy', 171, 0),
+        ('lookup', 174, 0),
+        ('peer', 140, 0),
+        ('peer', 140, 0.6),
+        ('peer', 140, 1),
+        ('peer', 141, 0),
+        ('peer', 141, 0.6),
+        ('peer', 141, 1),
+        ('peer', 142, 0),
+        ('peer', 142, 0.6),
+        ('peer', 142, 1),
+        ('watch', 161, 0),
+        ('watch', 162, 0),
+        ('watch', 163, 0),
+    },
+    'persian': {
+        ('bat', 158, 0),
+        ('bat', 158, 0.6),
+        ('bat', 158, 1),
+        ('duck', 144, 0),
+        ('duck', 147, 1),
+        ('eat', 167, 0),
+        ('eat', 167, 1),
+        ('eat', 168, 0),
+        ('eat', 168, 1),
+        ('eat', 169, 0),
+        ('eat', 169, 1),
+        ('flick', 165, 0),
+        ('happy', 171, 0),
+        ('peer', 140, 0),
+        ('peer', 141, 0),
+        ('peer', 142, 0),
+    },
+}
+
+
 class OutlineTests(unittest.TestCase):
     def test_lean_tail_root_is_closed(self):
         from tail_root import contacts, join_pixels
@@ -238,6 +304,25 @@ class OutlineTests(unittest.TestCase):
             expected = {tuple(row[:3]) for row in known[name]}
             self.assertFalse(found.keys() - expected, f'{name}: new pieces: {found.keys() - expected}')
             self.assertFalse(expected - found.keys(), f'{name}: fixed, remove from tree ratchet: {expected - found.keys()}')
+
+    def test_food_and_attention_warp_piece_ratchet(self):
+        for name, known in KNOWN_FOOD_WARP_PIECES.items():
+            found = warp_pieces(name, FOOD_POSES, (0, .6, 1))
+            self.assertEqual(set(found), known, f'{name}: {found}')
+
+    def test_props_stay_at_their_unwarped_pixels(self):
+        layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
+        w, _, atlas = p.image.read(ROOT/'src/cat-atlas.png')
+        _, _, mask = p.image.read(ROOT/'src/cat-mask.png')
+        for name in ('default', 'persian'):
+            coat = p.check.load(ROOT/f'coats/{name}.json')
+            for pose in ('treat', 'bowl'):
+                a = next(a for a in layout['animations'] if a['name'] == pose)
+                for n in range(a['first'], a['first']+a['frames']):
+                    base = p.frame(coat, n, w, atlas, mask, layout, .3)
+                    for amount in (0, .6, 1):
+                        self.assertEqual(p.frame(coat, n, w, atlas, mask, layout, amount),
+                                         base, (name, pose, n, amount))
 
     @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):

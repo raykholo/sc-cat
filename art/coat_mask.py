@@ -160,6 +160,9 @@ def render(art,out):
  colours={art.FUR_TOP:1,art.FUR_BOT:1,art.FUR_FAR:1,art.LEG_TOP:1,art.LEG_BOT:1,art.STRIPE:2,art.WHITE:3,art.WHITE_FAR:3,art.EYE:6,art.PERSIAN_EYE:6,art.PERSIAN_LOCK:1,art.PINK:8}
  try:
   for n,(name,i) in enumerate(art.frame_list()):
+   # Props have gradients and white ink but no coat or moving body.
+   # Leave their entire cells untouched: paint, outline, and fur fields.
+   if name in ('treat', 'bowl'): continue
    svg=art.Svg(); svg.coat_mask=True; art.DRAW[name](svg,i); scale,pivot=art.SIZE[name]; root=ET.fromstring(svg.text(scale,pivot))
    # Render the underlying form without stripe ink. This supplies identical
    # shading to stripe and fur texels even at antialiased stripe edges.
