@@ -4,7 +4,7 @@ Persian other-pose warp baseline
 Measured with tests/test_outline.py warp_pieces(), alpha >= 128 and eight-connected pixels.
 Each frame is compared against its own Persian render at unwarped chonk 0.3,
 using the shipped colour atlas and mask before this change. Chonk 0, 0.3 and 1
-were measured for stalk, pounce, pounce_push, stretch, nap, side and corner.
+were measured for stalk, pounce, pounce_push, stretch, nap, side, and corner.
 There are 68 failing frame/amount pairs; none at 0.3.
 
 The ratchet rejects both new pairs and stale exceptions. No shader, mask, colour

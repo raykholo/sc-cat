@@ -89,7 +89,7 @@ EXCEPTIONS = {
     'fur': ({'16': 1}, {'1': 1}),
     # WGSL unpacks head bits; Python receives JSON tuples and uses tau/64.
     # CPU bilinear sampling, RGBA byte indices/conversions and explicit
-    # ink (74,38,20) replace vector operations, INK and atlas sampling.
+    # ink (74,38,20) replace vector operations, INK, and atlas sampling.
     'persian': (
         {'16': 1, '8': 1, '63': 1, '0.0981748': 1, '22': 1, '30': 1,
          '&255': 3, '>>8': 1, '>>16': 1, '&63': 1, '>>22': 1, '>>30': 1},
