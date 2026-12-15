@@ -40,8 +40,8 @@ for chonk in 0 0.3 1; do
     python3 scripts/agent-placement-sim.py --chonk "$chonk" --breed "$breed" --size "$size"
 done
 done
-python3 scripts/chonk-media.py
-python3 scripts/breed-media.py
+python3 scripts/chonk-media.py --reuse-previews
+python3 scripts/breed-media.py --reuse-previews
 python3 tests/test_yarn.py
 cp src/cat-mask.png src/cat-atlas.png src/plugin.json src/day.json src/night.json src/cursor-32.png ${CAT_DIST:-dist}/pkg/
 rm -f dist/cat-chases-mouse.zip

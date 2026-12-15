@@ -62,11 +62,24 @@ all atlas cells against direct atlas reads at default chonk and old-host setting
 These CPU checks do not replace host GPU rendering checks.
 
 `bash build.sh` runs `scripts/coat-golden.py` before packaging. Every coat JSON
-(except the schema) is rendered and compared with `tests/golden/<coat>.png`.
+(except the schema) is rendered and compared with `tests/golden/<coat>.png` at chonk 0.3, plus `<coat>-chonk-0.png` and
+`<coat>-chonk-1.png` at the lean and maximum settings. Each uses the same first
+frames of sit, walk, nap, look_up, and loaf. Each preview is rendered once and
+reused for comparison or refresh. Up to six workers render the sheets, and
+the default sheets still supply the documentation previews in `build.sh`.
+The build passes `--reuse-previews` to the chonk and breed media scripts: they
+extract matching first frames and breed stills from these freshly checked sheets,
+then render the remaining animation frames. Standalone media runs render normally;
+the independent all-cell identity checks always render normally.
+The chonk 0 and 1 references were generated with the unchanged renderer and
+assets from main at `5dca735`. Existing chonk 0.3 references were not refreshed.
+`media/review/coat-chonk-goldens.png` shows sit crops for default, tabby, calico,
+Persian, Scottish Fold, and tuxedo (rows), with main/current lean and main/current
+maximum pairs (columns).
 The tolerance is two levels per RGBA channel; a failure names the pose and worst
 pixel and writes an amplified red difference image under `.lane/coat-previews/`.
 These are regression references, so review image changes before accepting them.
-Refresh deliberately with `UPDATE_GOLDEN=1 bash build.sh`, then review the golden
+Refresh deliberately with `python3 scripts/coat-golden.py --refresh`, then review the golden
 and documentation image diffs together. The property checks still run on refresh.
 
 Independent checks require exact default orange atlas pixels, blaze boundary
