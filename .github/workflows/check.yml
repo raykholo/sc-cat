@@ -42,6 +42,10 @@ jobs:
         run: python3 scripts/agent-placement-sim.py
       - name: Yarn throw regression
         run: python3 tests/test_yarn.py
+      - name: Install regression test runner
+        run: python3 -m pip install pytest
+      - name: Python regressions
+        run: python3 -m pytest -q tests
       - name: Build the package
         run: bash build.sh
       - name: Packaged shader size gate (60 KiB)
