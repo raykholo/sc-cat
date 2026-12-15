@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Preview goldens and independent coat invariants; artifacts live in .lane."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import hashlib
 import importlib.util
 import json
 import math
 import os
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,20 +90,38 @@ def properties():
     print(f'properties: default exact; tuxedo longest edge {longest}px; calico base mean {mean}')
 
 
+def render_preview(job):
+    path, actual, amount = job
+    p.render(p.check.load(path), actual, amount)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh", action="store_true", help="replace reviewed golden references")
+    args = parser.parse_args()
     require(hashlib.sha256((ROOT/'src/coat.wgsl').read_bytes()).hexdigest() == p.COAT_WGSL_SHA256,
             'coat.wgsl changed: review scripts/coat-preview.py, then update COAT_WGSL_SHA256')
     OUT.mkdir(parents=True, exist_ok=True)
     coats = [f for f in sorted((ROOT/'coats').glob('*.json')) if f.name != 'coat.schema.json']
+    started = time.monotonic()
+    previews = []
+    jobs = []
     for path in coats:
-        p.render(p.check.load(path), OUT/path.with_suffix('.png').name)
-    properties()  # UPDATE_GOLDEN never bypasses properties or shader review.
+        for suffix, amount in (('', .3), ('-chonk-0', 0), ('-chonk-1', 1)):
+            name = path.stem + suffix
+            actual = OUT/f'{name}.png'
+            jobs.append((path, actual, amount))
+            previews.append((name, actual))
+    # Render each sheet once, including the default sheets reused by build.sh.
+    # Bound parallelism so the extra endpoint renders add less than a minute.
+    with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+        list(pool.map(render_preview, jobs))
+    print(f"coat previews: {len(jobs)} sheets in {time.monotonic()-started:.1f}s")
+    properties()  # Refresh never bypasses properties or shader review.
     failures = []
-    for path in coats:
-        name = path.stem
-        actual = OUT/f'{name}.png'
+    for name, actual in previews:
         golden = ROOT/f'tests/golden/{name}.png'
-        if os.environ.get('UPDATE_GOLDEN') == '1':
+        if args.refresh:
             golden.parent.mkdir(parents=True, exist_ok=True)
             golden.write_bytes(actual.read_bytes())
             print(f'{name}: golden refreshed')
