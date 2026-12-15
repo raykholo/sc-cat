@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack per-cell body bounds, including the unlabelled outline, for the UV warp."""
+"""Pack per-cell painted body bounds with two-pixel padding for the UV warp."""
 import subprocess
 import json
 import sys
