@@ -5,8 +5,8 @@ cd "$(dirname "$0")"
 rm -rf dist/pkg && mkdir -p dist/pkg
 python3 src/make-placeholder-atlas.py --wgsl > dist/pkg/atlas-layout.wgsl
 # The animated cat is the visit machine plus its acts; the still cat needs only the shared helpers.  Comments
-# and indentation are stripped from the packaged copies: the host refuses a shader over 64 KiB.
-strip() { sed -E 's#[[:space:]]*//.*$##' | sed -E 's#^[[:space:]]+##' | sed -E '/^[[:space:]]*$/d'; }
+# and unnecessary whitespace are stripped without changing WGSL tokens: the host refuses a shader over 64 KiB.
+strip() { python3 scripts/wgsl-minify.py; }
 cat dist/pkg/atlas-layout.wgsl src/cat-space.wgsl src/cat-act.wgsl src/cat-ride.wgsl src/cat-hole.wgsl \
     src/cat-climb.wgsl src/cat-idle.wgsl src/cat-tree.wgsl src/pointer-cat.wgsl | strip > dist/pkg/pointer-cat.wgsl
 cat dist/pkg/atlas-layout.wgsl src/cat-space.wgsl src/cat-still.wgsl | strip > dist/pkg/cat-still.wgsl
