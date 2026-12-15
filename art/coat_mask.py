@@ -8,7 +8,7 @@ spec=importlib.util.spec_from_file_location('coat_image',Path(__file__).resolve(
 # pixels, and the tuft length along the edge.
 BODY_FLUFF, TAIL_FLUFF = (4.0, 3.5, 13.0), (7.5, 4.5, 15.0)
 
-def fluff(art,mask,w,out):
+def fluff(art,mask,w,out,wall_legs=()):
     """Blue byte of an untouched texel (R = 0): 0 is far from the Persian's fur; otherwise the signed
     distance beyond its fluffy edge is 3 - B/32 px.  Leg lines stay; body and tail fur form one continuous outline."""
     cw,ch=art.LAYOUT['cell_px']; cols=art.LAYOUT['columns']
@@ -20,6 +20,7 @@ def fluff(art,mask,w,out):
         def label(x,y):
             if not (0<=x<cw and 0<=y<ch): return None
             q=((oy+y)*w+ox+x)*4
+            if q in wall_legs: return 2
             # The body goes on beneath the legs: grow the fur from its whole outline.
             if mask[q]>15 or (not mask[q] and mask[q+1]&128): return 1
             return mask[q+1]&3 if mask[q] else None
@@ -155,6 +156,7 @@ def render(art,out):
  cw,ch=art.LAYOUT['cell_px']; w,h=art.LAYOUT['size_px']; atlas=bytearray(w*h*4)
  _,_,shipped=image.read(Path(__file__).resolve().parents[1]/'src/cat-atlas.png')
  outlines={}
+ wall_legs=set()
  colours={art.FUR_TOP:1,art.FUR_BOT:1,art.FUR_FAR:1,art.LEG_TOP:1,art.LEG_BOT:1,art.STRIPE:2,art.WHITE:3,art.WHITE_FAR:3,art.EYE:6,art.PERSIAN_EYE:6,art.PERSIAN_LOCK:1,art.PINK:8}
  try:
   for n,(name,i) in enumerate(art.frame_list()):
@@ -186,6 +188,14 @@ def render(art,out):
    visit(root); root.set('shape-rendering','crispEdges')
    sp=scratch/f'{n}.svg'; sp.write_bytes(ET.tostring(root))
    raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
+   # On a wall the paws project sideways from the torso. They must share its
+   # horizontal warp; the standing-leg compositor assumes vertical joins.
+   if name=='side':
+    for q in range(0,len(raw),3):
+     if raw[q+1]==2:
+      x,y=(q//3)%cw,(q//3)//cw
+      wall_legs.add((((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4)
+      raw[q+1]=1
    boxes={}
    for y in range(ch):
     for x in range(cw):
@@ -208,7 +218,7 @@ def render(art,out):
      shade=round(min(1,light/reference)*63)
      atlas[dest:dest+4]=bytes([part+16*(reg==2 and under),reg | (shade << 2),u,v])
    print('mask',n,name,flush=True)
-  fluff(art,atlas,w,Path(out))
+  fluff(art,atlas,w,Path(out),wall_legs)
   ring(art,atlas,w)
   # After the fur and leg fields, which keep their own G bits (0, 1, and 7).
   for dest,reg in outlines.items():
