@@ -17,6 +17,7 @@ python3 scripts/coat-golden.py
 python3 scripts/coat-streaks.py
 mkdir -p docs/img
 cp .lane/coat-previews/{default,tabby,tuxedo,calico,persian,scottish-fold}.png docs/img/
+python3 scripts/coat-banner.py
 rm -rf ${CAT_DIST:-dist}/pkg && mkdir -p ${CAT_DIST:-dist}/pkg
 python3 src/make-placeholder-atlas.py --wgsl > ${CAT_DIST:-dist}/pkg/atlas-layout.wgsl
 # The animated cat is the visit machine plus its acts; the still cat needs only the shared helpers.  Comments
