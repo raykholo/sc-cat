@@ -127,10 +127,9 @@ class OutlineTests(unittest.TestCase):
         gone = sorted(KNOWN_WARP_PIECES - found.keys())
         self.assertFalse(gone, f'fixed, remove from KNOWN_WARP_PIECES: {gone}')
 
-    @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
-        found = failures(('persian',), ('walk', 'run', 'look_up'), (0, .3, 1))
-        self.assertFalse(found, '\n'+'\n'.join(found))
+        found = warp_pieces('persian', ('walk', 'run', 'look_up'), (0, .3, 1))
+        self.assertFalse(found, found)
 
 
 if __name__ == '__main__':

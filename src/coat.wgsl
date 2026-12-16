@@ -176,8 +176,17 @@ fn coat_sample(r: vec4f, tex: vec2f) -> vec4f {
     return persian(c,r,tex);
 }
 fn fur(r: vec4f, tex: vec2f) -> vec4<u32> {
-    let m = mask_at(r,chonk_uv(r,tex));
-    if cell_no(r) >= 16 && m.x > 0 && (m.y&3u) == 2 { return mask_at(r,tex); }
+    let uv = chonk_uv(r,tex);
+    let m = mask_at(r,uv);
+    let xy = vec2u(clamp(uv*CELL,vec2f(0.),CELL-1.));
+    let n = cell_no(r);
+    if n < 24 && xy.y >= 55 {
+        let index = (n*110+xy.y-55)*255+xy.x;
+        let pixel = (index%168300)/4;
+        let field = mask_at(cell(211+index/168300),(vec2f(f32(pixel%255),f32(pixel/255))+.5)/CELL);
+        if field[index%4] > 0 || (m.x > 0 && (m.y&3u) == 2) { return vec4u(0,1,field[index%4],0); }
+    }
+    if n >= 24 && m.x > 0 && (m.y&3u) == 2 { return mask_at(r,tex); }
     return m;
 }
 // The Persian: fur standing off the body and tail (baked into the mask's blue byte), then the
@@ -187,7 +196,9 @@ fn persian(c: vec4f, r: vec4f, tex: vec2f) -> vec4f {
     let m = fur(r,tex);
     var out = c;
     let o = mask_at(r,tex);
-    if cell_no(r) < 16 && leg && o.x == 0 && o.w > 0 { out = vec4f(INK,f32(o.w)/255.); }
+    let walking = cell_no(r) < 24;
+    let warped = mask_at(r,chonk_uv(r,tex));
+    if walking && tex.y*CELL.y >= 55. && (warped.x == 0 || (warped.y&3u) == 2) { out = vec4f(0.); }
     let h = PERSIAN_HEADS[cell_no(r)];
     let d = tex*CELL-vec2f(f32(h&255u),f32((h>>8u)&255u));
     let turn = f32((h>>16u)&63u)*.0981748;
@@ -199,7 +210,11 @@ fn persian(c: vec4f, r: vec4f, tex: vec2f) -> vec4f {
         let e = 3.-f32(m.z)/32.;
         let f = vec4f(mix(sc_palette(0u).rgb*.95,INK,clamp(e+1.5,0.,1.)),clamp(1.5-e,0.,1.));
         // Behind a leg, over everything else.
-        if leg && (cell_no(r) >= 16 || o.x > 0) { out = over(out,f); } else { out = over(f,out); }
+        if !walking && leg { out = over(out,f); } else { out = over(f,out); }
+    }
+    if walking {
+        if o.x > 0 && (o.y&3u) == 2 { out = over(coat(sc_atlas_sample(r,tex),r,tex),out); }
+        if o.x == 0 && o.w > 0 { out = over(vec4f(INK,f32(o.w)/255.),out); }
     }
     if h == 0 { return out; }
     let q = (p+vec2f(127.5,55.2))/CELL;

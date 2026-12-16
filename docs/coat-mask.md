@@ -90,3 +90,14 @@ warp displacement.
 The Persian fur edge and head placement, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.
+
+For walk and run (cells 0–23), unused mask cells 211–214 retain a second,
+complete body fur distance field below atlas y = 55. Painted leg bytes keep
+all their original meanings. The Persian reads the extra field throughout
+the lower body, so belly fur continues beneath the legs. Original leg paint
+and brown leg outlines are composited over that silhouette; warped leg
+fringes are cleared before the fur is drawn.
+Samples are bytes packed across RGBA in cell order: index =
+`(frame * 110 + y - 55) * 255 + x`; each cell holds 168300 bytes.
+Only the Persian reads these reserved cells. The ordinary untouched fur field
+continues to supply the back and tail.

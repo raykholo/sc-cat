@@ -12,6 +12,8 @@ def fluff(art,mask,w,out):
     """Blue byte of an untouched texel (R = 0): 0 is far from the Persian's fur; otherwise the signed
     distance beyond its fluffy edge is 3 - B/32 px.  Leg lines stay; body and tail fur form one continuous outline."""
     cw,ch=art.LAYOUT['cell_px']; cols=art.LAYOUT['columns']
+    assert len(art.frame_list())<=211, 'cells 211–214 are reserved for the belly field'
+    assert (cw,ch)==(255,165)
     reach=int(sum(TAIL_FLUFF[:2]))+3
     ring=sorted((math.hypot(i,j),i,j) for i in range(-reach,reach+1) for j in range(-reach,reach+1) if i or j)
     for n,(name,_) in enumerate(art.frame_list()):
@@ -45,11 +47,20 @@ def fluff(art,mask,w,out):
                     if d>size+3: break
                     xx,yy=x+i,y+j
                     t=((oy+yy)*w+ox+xx)*4
-                    if 1<=xx<cw-1 and 1<=yy<ch-1 and not mask[t]:
+                    if 1<=xx<cw-1 and 1<=yy<ch-1 and (not mask[t] or n<24):
                         e=d-size
                         if r==1: body_fur.add((xx,yy))
                         if e<found.get((xx,yy),(3,0))[0]: found[xx,yy]=(e,r)
         for (x,y),(e,region) in found.items():
+            # Preserve the complete lower-body field in four unused mask cells,
+            # without overwriting the painted leg's local coordinates.
+            if n<24 and y>=55 and region==1:
+                index=(n*110+y-55)*cw+x
+                cell=211+index//(cw*ch*4)
+                pixel,channel=divmod(index%(cw*ch*4),4)
+                q=((cell//cols*ch+pixel//cw)*w+cell%cols*cw+pixel%cw)*4+channel
+                mask[q]=max(0,min(255,round((3-e)*32)))
+            if mask[((oy+y)*w+ox+x)*4]: continue
             # The overlap travels with the torso, avoiding a stationary tail fringe
             # cutting through the expanding back at maximum weight.
             if (x,y) in body_fur: region=1
