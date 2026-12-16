@@ -63,7 +63,7 @@ def failures(names, poses, amounts):
     return found
 
 
-def warp_pieces(name, poses, amounts):
+def warp_pieces(name, poses, amounts, frames=None):
     """Pieces at each chonk amount that the unwarped render (chonk 0.3) does not have: whiskers and other
     strokes drawn apart from the body are pieces in the art itself and are left out."""
     layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
@@ -75,6 +75,8 @@ def warp_pieces(name, poses, amounts):
     for pose in poses:
         a = next(a for a in layout['animations'] if a['name'] == pose)
         for n in range(a['first'], a['first']+a['frames']):
+            if frames is not None and n not in frames:
+                continue
             base = sorted(components(p.frame(coat, n, w, atlas, mask, layout, .3), width), key=len, reverse=True)
             art = {i for g in base[1:] for i in g}
             for amount in amounts:
@@ -254,6 +256,18 @@ class OutlineTests(unittest.TestCase):
                     gaps = [(x, y) for x, y in points if raw[(y*width+x)*4+3] < ALPHA]
                     self.assertFalse(gaps, f'{name} {animation["name"]} frame {n}: {gaps[:10]}')
         self.assertGreater(checked, 0, 'mask must contain tail/body contacts')
+
+    def test_reduced_motion_still_adds_no_pieces(self):
+        # cat-still.wgsl selects NAP.x + 2, the fully curled cell, for every coat.
+        layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
+        nap = next(a for a in layout['animations'] if a['name'] == 'nap')
+        still = nap['first'] + 2
+        for path in sorted((ROOT/'coats').glob('*.json')):
+            if path.name == 'coat.schema.json':
+                continue
+            with self.subTest(coat=path.stem):
+                self.assertFalse(warp_pieces(path.stem, ('nap',), (0, .6, 1), frames=(still,)))
+
 
     # Known faults, each fixed by its own change; remove the marker with the fix (an unexpected pass fails).
     def test_lean_sit_tail_tip_leaves_no_paw_speck(self):

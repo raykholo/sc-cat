@@ -133,14 +133,21 @@ def tail_slivers(raw,cw,ch):
                 for x,y in piece: raw[(y*cw+x)*3+1]=3
     return raw
 
-def owner(raw,x,y,cw,ch):
+def owner(raw,x,y,cw,ch,head_strokes=False):
     """Region a visible untouched texel borders when its painted 8-neighbours agree; otherwise the stroke
-    drawn there, or for antialiased fringe the nearest drawn stroke or fill. None when no painted texel lies within the shader's 4 px lookup."""
+    drawn there, or for antialiased fringe the nearest drawn stroke or fill. Curled nap head ink
+    keeps its drawn owner across the tail; otherwise no paint within 4 px means no label."""
     def drawn(xx,yy):
         p=(yy*cw+xx)*3
         return raw[p+2]==1
     near=[(i*i+j*j,i,j) for j in range(-4,5) for i in range(-4,5)
           if 0<=x+i<cw and 0<=y+j<ch]
+    # Keep head ink (including whiskers laid across the tail) with the face,
+    # even when the only neighbouring paint belongs to the tail.
+    strokes = sorted((d,i,j) for d,i,j in near if d<=8 and drawn(x+i,y+j))
+    if head_strokes and strokes:
+        _,i,j = strokes[0]
+        if raw[((y+j)*cw+x+i)*3+1]==0: return 0
     if not any(1<=raw[((y+j)*cw+x+i)*3]<=8 for _,i,j in near): return None
     # An outline bordering one painted region belongs to it, whichever stroke drew it last.
     border={raw[((y+j)*cw+x+i)*3+1]&3 for d,i,j in near if d<=2 and 1<=raw[((y+j)*cw+x+i)*3]<=8}
@@ -223,7 +230,7 @@ def render(art,out):
      under=body[y*cw+x]>127
      dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
      if not 1<=part<=8 or reg not in boxes:
-      if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch)
+      if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch,head_strokes=name=='nap' and i>=2)
       if under: atlas[dest+1]=128
       continue
      x0,y0,x1,y1=boxes[reg]; u=round((x1-x)/max(1,x1-x0)*255); v=round((y-y0)/max(1,y1-y0)*255)

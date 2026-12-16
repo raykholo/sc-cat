@@ -43,7 +43,12 @@ def tail_borders():
 def test_outline_next_to_the_tail_is_tail():
     found = tail_borders()
     assert found, 'no tail outline found'
-    wrong = [(x, y, r) for x, y, r in found if r != 3]
+    # Curled nap whiskers cross the tail; their drawn head owner wins over tail paint.
+    # Ratchet the exact exception set so no other tail outline can change ownership.
+    known = {tuple(v) for v in json.loads((ROOT/'tests/golden/nap-head-outlines.json').read_text())}
+    exceptions = {(x, y, r) for x, y, r in found if r != 3}
+    assert known <= exceptions, f'changed head-over-tail outlines: {known - exceptions}'
+    wrong = sorted(exceptions - known)
     assert not wrong, f'{len(wrong)} of {len(found)} tail outline texels are not labelled tail: {wrong[:10]}'
 
 
