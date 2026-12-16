@@ -72,7 +72,7 @@ jobs:
             echo "$PWD/.lane/bin" >> "$GITHUB_PATH"
           fi
       - name: Build the package
-        run: bash build.sh
+        run: CAT_BUILD_WORKERS="$(nproc)" bash build.sh
       - name: Packaged shader size gate (60 KiB)
         run: python3 scripts/shader-size.py dist/pkg/pointer-cat.wgsl dist/pkg/cat-still.wgsl
       - name: Keep the package for the plugin check

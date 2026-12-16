@@ -1,6 +1,7 @@
 #!/bin/bash
 # Package the shipped atlas and generate shader constants from the artist's layout.
 set -euo pipefail
+# Mask and media processes use CAT_BUILD_WORKERS (default 2; CI uses its core count).
 cd "$(dirname "$0")"
 # Generate the mask from the drawing geometry when it is missing or no longer matches the atlas size.
 png_size() { python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(*struct.unpack(">II",d[16:24]))' "$1"; }

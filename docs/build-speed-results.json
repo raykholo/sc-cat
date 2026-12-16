@@ -1,0 +1,31 @@
+{
+  "timings": {
+    "before": {
+      "seconds": 1310.1768623569515,
+      "exit": 0
+    },
+    "after": {
+      "seconds": 1468.4957814728841,
+      "exit": 0
+    }
+  },
+  "workers": 2,
+  "worker": "aurora",
+  "sha256_identical_before_after": {
+    "src/cat-mask.png": "80a95dc6f17ac51487355754f8e918f468233d75f3679b534b2dac0b10473372",
+    ".lane/dist/pkg/pointer-cat.wgsl": "515c6386d8d0a9c0aa818eac4d3b5f8d9a8cdaf6fa207459c5a17a5a6688bb5b",
+    ".lane/dist/pkg/cursor-32.png": "a1a1e1bd33819b83fbb9f9fa7891990a3dba95a511fbec4c5ad80f22c53919df",
+    ".lane/dist/pkg/cat-mask.png": "80a95dc6f17ac51487355754f8e918f468233d75f3679b534b2dac0b10473372",
+    ".lane/dist/pkg/cat-still.wgsl": "596a9b79276ebe556676d4af2cae626f15b3c9707e7b56b34b13c93ec4c87ec4",
+    ".lane/dist/pkg/cat-atlas.png": "e735e325e9ec4055f11b058325b61d5454bf3ba2d2deb12ba2d432fb14baebd0",
+    ".lane/dist/pkg/night.json": "52d130d5020db0c22abbf0a3cc44c3ceaef1d2cb30f10c32db8f76bd09be9b4c",
+    ".lane/dist/pkg/day.json": "e118068f70939d3fdf6969b61b141761e9eea38f50f86a6733170f2d29f7a18d",
+    ".lane/dist/pkg/plugin.json": "dfb936d7f8dc9d2911f0c467707a96b8b7eaa19f106b224979b541299642871c"
+  },
+  "unittest": {
+    "run": 21,
+    "expected_failures": 1,
+    "exit": 0
+  },
+  "goldens": "All six match exactly; none refreshed"
+}

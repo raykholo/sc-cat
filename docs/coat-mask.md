@@ -90,3 +90,29 @@ warp displacement.
 The Persian fur edge and head placement, ear folding, palette fallbacks, and old-host
 bypasses were also checked. The CPU preview uses double precision and rounds to
 8-bit output, so it remains a regression reference rather than a GPU oracle.
+
+Build rendering uses `CAT_BUILD_WORKERS` processes (default 2); package CI sets
+it to its core count. Mask cells are rendered independently, then assembled in
+atlas order. Content hashes include the drawing, shipped colour cell, mask code,
+and ImageMagick version. Unchanged cells reuse raw RGBA bytes under `.lane/`.
+Media generators deduplicate coat/cell/weight requests and cache their raw frames;
+golden checks and breed media also share content-addressed stills. Golden
+comparisons and identity checks still run on every build. No shader or mask
+encoding changes are required.
+
+`scripts/benchmark-build.py` runs through buildq, comparing cold builds against
+HEAD and recording elapsed seconds and exact mask/package hashes under
+`.lane/benchmark-results/`. It also checks serial/parallel/cached mask samples
+and runs the unittest regressions. Its optional argument carries compressed
+baseline sources when the worker has no repository history.
+
+The queued cold comparison on aurora used two workers: baseline 1310.18 s
+(21m 50s), revised 1468.50 s (24m 28s). This run was 12.1% slower; it
+does not establish a cold-build speedup. Unchanged-frame caching is exercised
+by the serial/parallel/cached mask check, but a warm full-build time has not
+been measured. Exact hashes and test outcomes are in
+`docs/build-speed-results.json`. All six goldens matched with maximum error 0;
+no golden was refreshed. The before/after Persian crops in
+`media/review/build-speed-{before,after}.png` were visually reviewed and match.
+The worker's unittest discovery passed 21 tests with one expected failure;
+pytest remains a CI check because the worker has no pytest.
