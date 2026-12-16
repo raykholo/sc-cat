@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'acacc23ef7b23c551b8974bf99f96934e95383387037478bdd44b7763eee7246'
+COAT_WGSL_SHA256 = 'ae1a99bf83678f8c2f7e32894541ee48123c156a3d0ec9924f79036a46c1994d'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -99,19 +99,15 @@ def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
 def breed_source(x,y,cw,ch,mask_at,breed):
  if breed not in ('persian','scottish-fold'): return x,y
  if breed!='scottish-fold': return x,y
- original=mask_at(x,y)
- near=original; offset=(0,0); best=100
- for j in (-1,0,1):
-  for i in (-1,0,1):
-   dx,dy=i*.024,j*.036
-   m=mask_at(round(x+dx*cw),round(y+dy*ch))
-   if m[0] and dx*dx+dy*dy<best:
-    near=m; offset=(dx,dy); best=dx*dx+dy*dy
- if best==100: return x,y
- region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
- def smooth(a,b,x):
-  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
- if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
+ head=getattr(mask_at,'fold_head',None)
+ if not head or not head[3]: return x,y
+ hx,hy,turn,encoded=head; scale=encoded/64
+ c,s=math.cos(turn*math.tau/256),math.sin(turn*math.tau/256)
+ dx,dy=(x-hx)/scale,(y-hy)/scale
+ px,py=dx*c+dy*s,dy*c-dx*s
+ if abs(px)<25 and -40<py<-6:
+  shift=(py+6)*1.5*scale
+  return x-s*shift,y+c*shift
  return x,y
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
@@ -131,6 +127,8 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   q=((cell//layout['columns']*ch+pixel//cw)*w+cell%layout['columns']*cw+pixel%cw)*4
   return mask[q+channel]
  mask_at.fur_field=fur_field
+ q=((215//layout['columns']*ch)*w+215%layout['columns']*cw+n)*4
+ mask_at.fold_head=mask[q:q+4]
  mask_at.number=n
  mask_at.regions={}
  mask_at.body={}

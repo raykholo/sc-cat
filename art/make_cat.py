@@ -1598,7 +1598,7 @@ def frame_list():
 
 
 # ---------- where the heads are ----------
-def head_anchors():
+def head_anchors(fold=False):
     """Per cell (cell px x, cell px y, degrees clockwise, scale relative to the drawn rig, eye state) of the
     head, or None: composed from the transforms of the drawing itself, so it follows every pose."""
     import re
@@ -1648,6 +1648,14 @@ def head_anchors():
             out.append(None)
             continue
         m, (cx, cy, k, eyes) = got
+        if fold:
+            x = m[0] * cx + m[2] * cy + m[4]
+            y = m[1] * cx + m[3] * cy + m[5]
+            ang = math.degrees(math.atan2(m[1], m[0]))
+            if m[0] * m[3] - m[1] * m[2] < 0:
+                ang += 180
+            out.append((x, y, ang, math.hypot(m[0], m[1]) * k, int(eyes)))
+            continue
         # the skull centre sits a little forward of the house head's
         x = m[0] * (cx + 1.5 * k) + m[2] * (cy + 0.5 * k) + m[4]
         y = m[1] * (cx + 1.5 * k) + m[3] * (cy + 0.5 * k) + m[5]
