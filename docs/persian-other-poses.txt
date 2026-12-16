@@ -1,0 +1,100 @@
+Persian other-pose warp baseline
+===============================
+
+Measured with tests/test_outline.py warp_pieces(), alpha >= 128 and eight-connected pixels.
+Each frame is compared against its own Persian render at unwarped chonk 0.3,
+using the shipped colour atlas and mask before this change. Chonk 0, 0.3 and 1
+were measured for stalk, pounce, pounce_push, stretch, nap, side, and corner.
+There are 68 failing frame/amount pairs; none at 0.3.
+
+The ratchet rejects both new pairs and stale exceptions. No shader, mask, colour
+atlas, or golden has been changed.
+
+A mask experiment kept the body distance when assigning overlapping tail fur
+to the body (instead of retaining the minimum body/tail distance). It removed
+no failing pairs and introduced an extra corner 111 chonk 1 pixel at (15,48).
+That experiment was rejected. The remaining repairs require further diagnosis;
+this baseline does not claim to fix them.
+
+stalk frame 24 chonk 0: 91 px at x 116-132, y 147-153, 9 px at x 122-128, y 156-157, 3 px at x 169-171, y 155-155
+stalk frame 25 chonk 0: 42 px at x 168-179, y 148-153, 9 px at x 119-126, y 156-157, 2 px at x 127-127, y 144-145
+stalk frame 26 chonk 0: 93 px at x 111-127, y 147-153, 68 px at x 165-177, y 148-153, 10 px at x 116-124, y 156-157
+stalk frame 27 chonk 0: 65 px at x 163-174, y 148-153, 9 px at x 114-121, y 156-157, 5 px at x 173-177, y 156-156
+stalk frame 27 chonk 1: 3 px at x 103-103, y 146-148
+stalk frame 28 chonk 0: 63 px at x 162-172, y 147-154, 27 px at x 120-128, y 147-153
+stalk frame 29 chonk 0: 27 px at x 118-125, y 147-153, 10 px at x 109-118, y 156-156, 5 px at x 169-173, y 156-156
+stalk frame 30 chonk 0: 16 px at x 118-122, y 148-153, 5 px at x 173-177, y 156-156, 4 px at x 167-170, y 156-156
+stalk frame 31 chonk 0: 5 px at x 164-168, y 156-156, 5 px at x 170-174, y 156-156, 3 px at x 116-118, y 153-153
+pounce frame 32 chonk 0: 9 px at x 178-183, y 153-155, 2 px at x 108-109, y 153-153
+pounce frame 32 chonk 1: 1 px at x 95-95, y 155-155
+pounce frame 33 chonk 0: 2 px at x 108-109, y 153-153
+pounce frame 34 chonk 1: 1 px at x 96-96, y 154-154
+pounce frame 37 chonk 0: 2 px at x 108-109, y 153-153
+pounce frame 37 chonk 1: 1 px at x 92-92, y 140-140
+pounce frame 38 chonk 0: 13 px at x 243-246, y 105-110, 8 px at x 230-235, y 112-113, 3 px at x 237-239, y 112-112
+pounce frame 39 chonk 0: 8 px at x 220-225, y 149-150, 1 px at x 230-230, y 139-139
+pounce frame 40 chonk 0: 5 px at x 196-199, y 153-154, 1 px at x 183-183, y 141-141
+pounce frame 41 chonk 0: 3 px at x 108-110, y 152-152
+pounce frame 42 chonk 0: 2 px at x 128-129, y 153-153
+pounce frame 43 chonk 0: 2 px at x 128-129, y 153-153
+pounce_push frame 93 chonk 0: 8 px at x 204-210, y 135-137, 2 px at x 213-214, y 135-135, 2 px at x 108-109, y 153-153
+pounce_push frame 93 chonk 1: 2 px at x 90-90, y 142-143, 1 px at x 91-91, y 136-136
+stretch frame 76 chonk 0: 4 px at x 112-115, y 156-156, 1 px at x 117-117, y 145-145, 1 px at x 119-119, y 145-145
+stretch frame 77 chonk 0: 4 px at x 112-115, y 156-156, 2 px at x 117-117, y 144-145, 1 px at x 103-103, y 138-138
+stretch frame 78 chonk 0: 2 px at x 117-117, y 144-145, 1 px at x 118-118, y 142-142
+stretch frame 79 chonk 0: 4 px at x 112-115, y 156-156, 2 px at x 117-117, y 144-145, 1 px at x 118-118, y 142-142
+stretch frame 79 chonk 1: 1 px at x 100-100, y 141-141
+stretch frame 80 chonk 0: 1 px at x 117-117, y 145-145, 1 px at x 119-119, y 145-145
+stretch frame 80 chonk 1: 1 px at x 99-99, y 149-149, 1 px at x 100-100, y 151-151, 1 px at x 181-181, y 156-156
+stretch frame 81 chonk 0: 5 px at x 161-165, y 156-157, 2 px at x 158-159, y 156-156, 1 px at x 101-101, y 146-146
+stretch frame 81 chonk 1: 1 px at x 96-96, y 150-150
+stretch frame 82 chonk 0: 5 px at x 163-166, y 156-157
+stretch frame 82 chonk 1: 1 px at x 90-90, y 144-144, 1 px at x 99-99, y 146-146
+stretch frame 83 chonk 0: 89 px at x 102-123, y 147-154, 4 px at x 156-159, y 156-156, 1 px at x 146-146, y 147-147
+nap frame 86 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 87 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 88 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 89 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 90 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 91 chonk 0: 1 px at x 192-192, y 154-154
+nap frame 92 chonk 0: 1 px at x 192-192, y 154-154
+side frame 94 chonk 0: 2 px at x 87-87, y 85-86, 1 px at x 84-84, y 62-62, 1 px at x 107-107, y 64-64
+side frame 94 chonk 1: 1 px at x 66-66, y 54-54, 1 px at x 64-64, y 58-58, 1 px at x 66-66, y 62-62
+side frame 98 chonk 0: 3 px at x 89-91, y 37-37, 3 px at x 96-98, y 37-37
+side frame 99 chonk 0: 1 px at x 96-96, y 59-59
+side frame 100 chonk 0: 155 px at x 73-83, y 32-50, 130 px at x 78-87, y 51-67, 1 px at x 84-84, y 110-110
+side frame 101 chonk 0: 159 px at x 73-83, y 29-47, 1 px at x 86-86, y 30-30, 1 px at x 94-94, y 30-30
+side frame 102 chonk 0: 149 px at x 73-84, y 91-108, 2 px at x 92-93, y 104-104, 1 px at x 84-84, y 41-41
+side frame 102 chonk 1: 1 px at x 66-66, y 30-30
+side frame 103 chonk 0: 159 px at x 73-83, y 23-41
+side frame 103 chonk 1: 1 px at x 66-66, y 27-27
+side frame 104 chonk 0: 1 px at x 97-97, y 64-64, 1 px at x 91-91, y 100-100
+side frame 105 chonk 0: 1 px at x 98-98, y 63-63
+side frame 105 chonk 1: 1 px at x 68-68, y 33-33
+side frame 106 chonk 0: 1 px at x 87-87, y 44-44
+side frame 106 chonk 1: 1 px at x 74-74, y 30-30, 1 px at x 70-70, y 38-38
+side frame 107 chonk 0: 223 px at x 73-89, y 36-59, 2 px at x 88-89, y 80-80
+side frame 108 chonk 0: 222 px at x 75-88, y 39-61, 123 px at x 73-82, y 104-120, 1 px at x 95-95, y 58-58
+side frame 108 chonk 1: 5 px at x 95-96, y 34-38, 3 px at x 66-67, y 76-78, 1 px at x 89-89, y 95-95
+side frame 109 chonk 0: 258 px at x 73-85, y 36-67
+side frame 109 chonk 1: 4 px at x 93-94, y 34-35
+corner frame 110 chonk 0: 8 px at x 60-65, y 108-109, 4 px at x 79-82, y 108-108, 4 px at x 133-136, y 108-108
+corner frame 110 chonk 1: 1 px at x 64-64, y 118-118
+corner frame 111 chonk 0: 9 px at x 60-65, y 108-109, 4 px at x 79-82, y 108-108, 1 px at x 67-67, y 108-108
+corner frame 111 chonk 1: 1 px at x 64-64, y 119-119
+corner frame 112 chonk 0: 19 px at x 159-161, y 97-103, 12 px at x 160-161, y 118-124, 9 px at x 111-116, y 75-77
+corner frame 112 chonk 1: 1 px at x 86-86, y 61-61, 1 px at x 114-114, y 85-85
+
+Validation
+----------
+bash build.sh completed with EXIT 0 on the build worker; goldens matched.
+python3 -m unittest discover -s tests -p test_outline.py completed with EXIT 0:
+four tests, one expected failure (the existing walk/run/look_up check).
+python3 -m pytest -q tests could not start on that worker: pytest is absent.
+A retry requiring pytest was cancelled while queued because no available worker
+met the requirement. The full pytest suite still needs to run in CI.
+python3 scripts/oxford-check.py origin/main reported 0 unreviewed matches in
+the lane (the worker copy lacks the git reference needed by that check).
+There are no changed image crops to review because the mask experiment was
+reverted and the shipped artwork is unchanged. Mask repairs and a smaller
+ratchet remain unfinished.
