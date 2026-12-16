@@ -304,10 +304,9 @@ class OutlineTests(unittest.TestCase):
                         self.assertEqual(p.frame(coat, n, w, atlas, mask, layout, amount),
                                          base, (name, pose, n, amount))
 
-    @unittest.expectedFailure
     def test_persian_walks_in_one_piece(self):
-        found = failures(('persian',), ('walk', 'run', 'look_up'), (0, .3, 1))
-        self.assertFalse(found, '\n'+'\n'.join(found))
+        found = warp_pieces('persian', ('walk', 'run', 'look_up'), (0, .3, 1))
+        self.assertFalse(found, found)
 
 
 if __name__ == '__main__':

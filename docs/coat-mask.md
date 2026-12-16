@@ -109,3 +109,14 @@ horizontally, so they must travel with the torso rather than the standing-leg
 compositor. The mask generator retains their original leg locations while
 seeding Persian fur, so this ownership does not grow fur around the paws.
 The colour atlas and the shader stay unchanged.
+
+For walk and run (cells 0–23), unused mask cells 211–214 retain a second,
+complete body fur distance field below atlas y = 55. Painted leg bytes keep
+all their original meanings. The Persian reads the extra field throughout
+the lower body, so belly fur continues beneath the legs. Original leg paint
+and brown leg outlines are composited over that silhouette; warped leg
+fringes are cleared before the fur is drawn.
+Samples are bytes packed across RGBA in cell order: index =
+`(frame * 110 + y - 55) * 255 + x`; each cell holds 168300 bytes.
+Only the Persian reads these reserved cells. The ordinary untouched fur field
+continues to supply the back and tail.
