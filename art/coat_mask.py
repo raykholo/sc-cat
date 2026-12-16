@@ -190,7 +190,13 @@ def render(art,out):
     for child in el: visit(child,region)
    visit(root); root.set('shape-rendering','crispEdges')
    sp=scratch/f'{n}.svg'; sp.write_bytes(ET.tostring(root))
-   raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
+   raw=bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-']))
+   # A seated tail crosses the planted paws. Keep that continuous foreground
+   # silhouette with the legs rather than pulling it through them when lean.
+   if name in ('sit','groom'):
+    for q in range(0,len(raw),3):
+     if raw[q+1]==3: raw[q+1]=2
+   raw=tail_slivers(raw,cw,ch)
    # On a wall the paws project sideways from the torso. They must share its
    # horizontal warp; the standing-leg compositor assumes vertical joins.
    if name=='side':
