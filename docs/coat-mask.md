@@ -133,3 +133,10 @@ Samples are bytes packed across RGBA in cell order: index =
 `(frame * 110 + y - 55) * 255 + x`; each cell holds 168300 bytes.
 Only the Persian reads these reserved cells. The ordinary untouched fur field
 continues to supply the back and tail.
+
+Each packed byte uses the same distance encoding as B: zero means no field,
+and nonzero means signed distance `3 - byte/32` pixels. Channels advance
+R, G, B, A. Pixels then advance across a row and down the cell. There are
+673200 sample bytes (24 frames × 110 rows × 255 columns); the remaining
+unused bytes in cells 211–214 are zero. The one-pixel cell border is zero.
+These four cells contain no material, region, outline, or leg-ring bytes.

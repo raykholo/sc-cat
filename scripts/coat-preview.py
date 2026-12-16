@@ -179,8 +179,9 @@ def fur_at(x,y,cw,ch,mask_at,amount,size,bounds):
  """Mirror of fur() in src/coat.wgsl."""
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
  m=mask_at(sx,sy)
- if mask_at.number<24 and 55<=round(sy)<ch and 0<=round(sx)<cw:
-  field=mask_at.fur_field(round(sx),round(sy))
+ fx=max(0,min(cw-1,round(sx))); fy=max(0,min(ch-1,round(sy)))
+ if mask_at.number<24 and fy>=55:
+  field=mask_at.fur_field(fx,fy)
   if field or (m[0] and m[1]&3==2): return (0,1,field,0)
  return mask_at(x,y) if mask_at.number>=24 and m[0] and m[1]&3==2 else m
 

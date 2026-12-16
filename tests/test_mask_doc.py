@@ -20,11 +20,38 @@ def mask():
     return w, h, data, layout
 
 
+def belly_cell(x, y, layout):
+    cw, ch = layout['cell_px']
+    return 211 <= y // ch * layout['columns'] + x // cw <= 214
+
+
+def check_belly(mask):
+    w, _, data, layout = mask
+    cw, ch = layout['cell_px']
+    packed = bytearray()
+    for cell in range(211, 215):
+        ox, oy = cell % layout['columns'] * cw, cell // layout['columns'] * ch
+        for y in range(ch):
+            q = ((oy+y)*w+ox)*4
+            packed.extend(data[q:q+cw*4])
+    used = 24*110*cw
+    assert not any(packed[used:]), 'unused belly-field padding'
+    for frame in range(24):
+        field = packed[frame*110*cw:(frame+1)*110*cw]
+        assert any(field), f'missing belly field {frame}'
+        # The generator leaves a one-pixel cell border; y=164 is padding.
+        assert not any(field[-cw:])
+        assert not any(field[::cw]) and not any(field[cw-1::cw])
+
+
 def test_byte_fields(mask):
-    w, _, data, _ = mask
+    w, _, data, layout = mask
+    check_belly(mask)
     wrong = []
     counts = {'paint': 0, 'under': 0, 'outline': 0, 'fur': 0, 'ring': 0}
     for q in range(0, len(data), 4):
+        if belly_cell(q//4 % w, q//4//w, layout):
+            continue
         r, g, b, a = data[q:q+4]
         reason = None
         if r:
@@ -61,10 +88,13 @@ def test_byte_fields(mask):
 def test_no_tail_cut_leg_slivers(mask):
     """8-connected leg paint plus labelled outline, independently of the generator."""
     w, h, data, layout = mask
+    check_belly(mask)
     cw, ch = layout['cell_px']
     wrong = []
     for oy in range(0, h, ch):
         for ox in range(0, w, cw):
+            if belly_cell(ox, oy, layout):
+                continue
             regions, painted = {}, set()
             for y in range(ch):
                 for x in range(cw):

@@ -7,6 +7,43 @@ from test_outline import ROOT, p, warp_pieces, KNOWN_WARP_PIECES
 POSES = ('sit', 'walk', 'loaf', 'groom')
 AMOUNTS = (0, .3, 1)
 
+# Measured against cat-studies: walk mask bytes and tabby rendering are unchanged.
+# The tabby lane introduced this check, rather than these existing fragments.
+KNOWN_TABBY_WALK_WARP_PIECES = {
+    ('walk', 0, 0),
+    ('walk', 0, 1),
+    ('walk', 1, 0),
+    ('walk', 1, 1),
+    ('walk', 2, 0),
+    ('walk', 2, 1),
+    ('walk', 3, 0),
+    ('walk', 3, 1),
+    ('walk', 4, 0),
+    ('walk', 4, 1),
+    ('walk', 5, 0),
+    ('walk', 5, 1),
+    ('walk', 6, 0),
+    ('walk', 6, 1),
+    ('walk', 7, 0),
+    ('walk', 7, 1),
+    ('walk', 8, 0),
+    ('walk', 8, 1),
+    ('walk', 9, 0),
+    ('walk', 9, 1),
+    ('walk', 10, 0),
+    ('walk', 10, 1),
+    ('walk', 11, 0),
+    ('walk', 11, 1),
+    ('walk', 12, 0),
+    ('walk', 12, 1),
+    ('walk', 13, 0),
+    ('walk', 13, 1),
+    ('walk', 14, 0),
+    ('walk', 14, 1),
+    ('walk', 15, 0),
+    ('walk', 15, 1),
+}
+
 
 def stripe_spills(n, amount, layout, w, atlas, mask):
     cw, ch = layout['cell_px']
@@ -74,4 +111,7 @@ class TabbyWarpTests(unittest.TestCase):
 
     def test_tabby_adds_no_warp_pieces(self):
         found = warp_pieces('tabby', POSES, AMOUNTS)
-        self.assertFalse({k: v for k, v in found.items() if k not in KNOWN_WARP_PIECES})
+        self.assertFalse({k: v for k, v in found.items()
+                          if k not in KNOWN_WARP_PIECES | KNOWN_TABBY_WALK_WARP_PIECES})
+        self.assertFalse(KNOWN_TABBY_WALK_WARP_PIECES - found.keys(),
+                         'fixed: remove from KNOWN_TABBY_WALK_WARP_PIECES')
