@@ -77,9 +77,10 @@ EXCEPTIONS = {
         {'15': 1, '1': 1, '255': 3, '8': 1, '16': 1, '24': 1,
          '3.14159': 2, '1.5': 1, '&255': 3, '>>8': 1, '>>16': 1, '>>24': 1},
         {'0.3': 1, '0': 4, '155': 1, '2': 1, '156': 3}),
-    # Palette breed IDs become strings; scalar vector indexing, explicit
-    # (-1,0,1) offsets, and an expanded smoothstep add Python literals.
-    'breed_uv': ({'15': 1}, {'0': 2, '1': 3, '3': 2, '255': 1, '2': 1}),
+    # Fold anchors are fetched from mask cell 215 in WGSL; Python receives
+    # the bytes as a mask-reader attribute. WGSL uses radians per byte,
+    # whereas Python uses tau/256. Palette breed IDs become strings.
+    'breed_uv': ({'15': 1, '0': 3, '2': 1, '215': 1, '0.5': 2, '0.02454369': 1}, {'3': 1, '256': 2}),
     # Python uses truthiness, byte indices, and exclusive range(-4,5).
     'art_region': ({'0': 1, '4': 2}, {'5': 2, '1': 4}),
     # Palette lookups become amount/breed attributes; truthiness replaces

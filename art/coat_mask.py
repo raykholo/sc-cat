@@ -244,6 +244,12 @@ def render(art,out):
   # After the fur and leg fields, which keep their own G bits (0, 1, and 7).
   for dest,reg in outlines.items():
    if reg is not None: atlas[dest+1]=atlas[dest+1]&131|4|reg<<3
+  # Reserved cell 215 stores the actual head rig, without the Persian ruff offset.
+  for n,head in enumerate(art.head_anchors(fold=True)):
+   if head:
+    x,y,turn,scale,_=head
+    dest=((215//art.LAYOUT['columns']*ch)*w+215%art.LAYOUT['columns']*cw+n)*4
+    atlas[dest:dest+4]=bytes((round(x),round(y),round(turn*256/360)%256,round(scale*64)))
   image.write(Path(out)/'cat-mask.png',w,h,atlas)
  finally:
   for name,fn in originals.items(): setattr(art,name,fn)

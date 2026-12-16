@@ -48,8 +48,8 @@ is drawn round the body and tail from the mask, and its frontal head and ruff
 (atlas cells `persian_head`: eyes open, half, shut, mouth open) replace the
 house head. `scripts/chonk-bounds.py` derives each cell's head position, turn,
 size and eyes from the drawing (`head_anchors()` in `art/make_cat.py`).
-Scottish Fold compresses the upper head toward the ear bases and shifts the
-ears forward. Neither warp changes the cell dimensions or ground anchors.
+Scottish Fold compresses the upper head toward the ear bases in the head rig's
+rotated coordinates. Sideways and inverted poses fold with the head. Neither warp changes the cell dimensions or ground anchors.
 Slot 15.z is applied by the host as a size multiplier.
 
 Run `scripts/breed-media.py` to regenerate the breed stills and GIFs. The GIFs
@@ -140,3 +140,24 @@ R, G, B, A. Pixels then advance across a row and down the cell. There are
 673200 sample bytes (24 frames × 110 rows × 255 columns); the remaining
 unused bytes in cells 211–214 are zero. The one-pixel cell border is zero.
 These four cells contain no material, region, outline, or leg-ring bytes.
+
+Reserved cell 215 holds one RGBA texel per animation cell along its first row.
+The bytes are the actual house head centre x and y in atlas pixels, rotation
+in 256 steps per turn, and head scale in 1/64 atlas pixels per drawing unit.
+Zero scale means no head. These anchors come from the drawing transforms;
+they omit the Persian head offset and ground clamp. Fold sampling reads them
+before chonk. Its inverse warp expands distances above local y = -6 by 2.5,
+which compresses the visible ears while keeping their complete atlas outline.
+This replaces the axis-aligned mask-v heuristic without changing any painted
+mask bytes, outline owners, or house rendering. The shorter sampling function
+frees shader bytes for the anchor lookup.
+
+`tests/test_fold.py` renders every pose at chonk 0, 0.3, and 1, marks sampled
+part-8 texels, and rejects unwarped ear ink above the head's ear base. Part 8
+also labels mouth and tongue ink below that base. The Fold piece ratchet is
+`tests/fold-warp-pieces.json`; the head-rig fix removes seven of the 190
+previous frame/chonk piece entries and adds none. Review pairs in
+`media/review/fold-ear-review.png` show sit, stretch, side, ride_dangle,
+ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
+Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
+`scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.

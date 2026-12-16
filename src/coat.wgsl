@@ -71,24 +71,16 @@ fn breed_uv(r: vec4f, tex: vec2f) -> vec2f {
     if fs.x == 0. && fs.z == 0. { return tex; }
     let breed = fs.y;
     if breed != 2. { return tex; }
-    var adj = mask_at(r,tex);
-    var offset = vec2f(0.);
-    var best = 100.;
-    // Include the outline and a narrow fringe outside it.
-    for (var j = -1; j <= 1; j++) {
-        for (var i = -1; i <= 1; i++) {
-            let d = vec2f(f32(i)*.024,f32(j)*.036);
-            let m = mask_at(r,tex+d);
-            if m.x > 0 && dot(d,d) < best {
-                adj = m; offset = d; best = dot(d,d);
-            }
-        }
-    }
-    if best == 100. { return tex; }
-    let fl = vec2f(adj.zw)/255. + vec2f(offset.x/.24,-offset.y/.32);
-    // Compress the upper head into a forward, downward ear fold.
-    if (adj.y&3u) == 0 && fl.y < .46 {
-        return tex + vec2f(0., -.11*(1.-smoothstep(0.,.46,fl.y)));
+    let h = mask_at(cell(215u),vec2f((f32(cell_no(r))+.5)/CELL.x,.5/CELL.y));
+    if h.w == 0 { return tex; }
+    let turn = f32(h.z)*.02454369;
+    let k = vec2f(cos(turn),sin(turn));
+    let scale = f32(h.w)/64.;
+    let d = (tex*CELL-vec2f(h.xy))/scale;
+    let p = vec2f(dot(d,k),d.y*k.x-d.x*k.y);
+    // Compress ears in the head rig, including the entire original ear silhouette.
+    if abs(p.x) < 25. && p.y < -6. && p.y > -40. {
+        return tex + vec2f(-k.y,k.x)*(p.y+6.)*1.5*scale/CELL;
     }
     return tex;
 }
