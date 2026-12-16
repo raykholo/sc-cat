@@ -290,6 +290,22 @@ class OutlineTests(unittest.TestCase):
         gone = sorted(KNOWN_PERSIAN_OTHER_WARP_PIECES - found.keys())
         self.assertFalse(gone, f'fixed, remove from KNOWN_PERSIAN_OTHER_WARP_PIECES: {gone}')
 
+    def test_ride_lean_and_grow_piece_ratchet(self):
+        # Keep coat names as well as frames: breed warps can split different parts.
+        known = json.loads((ROOT/'tests/ride-warp-pieces.json').read_text())
+        poses = tuple(a['name'] for a in json.loads((ROOT/'art/atlas-layout.json').read_text())['animations']
+                      if a['name'].startswith('ride_'))
+        names = {'default', 'persian'}
+        self.assertEqual(names, set(known), 'measure new coats before adding them to the ratchet')
+        for name in sorted(names):
+            with self.subTest(coat=name):
+                found = warp_pieces(name, poses, (0, .6, 1))
+                expected = {tuple(row[:3]) for row in known[name]}
+                added = {k: v for k, v in found.items() if k not in expected}
+                self.assertFalse(added, f'{name}: {added}')
+                self.assertFalse(expected - found.keys(),
+                                 f'{name}: fixed, remove from ride-warp-pieces.json: {expected - found.keys()}')
+
     def test_tree_and_prop_warps_add_no_pieces(self):
         # Baseline measurements are retained for review; this smaller list is the ratchet.
         known = json.loads((ROOT/'tests/tree-warp-after.json').read_text())

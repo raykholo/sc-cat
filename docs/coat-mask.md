@@ -133,3 +133,18 @@ Samples are bytes packed across RGBA in cell order: index =
 `(frame * 110 + y - 55) * 255 + x`; each cell holds 168300 bytes.
 Only the Persian reads these reserved cells. The ordinary untouched fur field
 continues to supply the back and tail.
+
+The ride outline ratchet in `tests/ride-warp-pieces.json` records the measured
+warp-created pieces for every `ride_*` frame, for default and Persian at
+chonk 0, 0.6 and 1. Each row names the pose, atlas frame and chonk amount,
+followed by the piece sizes and bounds reported by `warp_pieces()` (up to
+three pieces per row). Missing rows had no new pieces relative to chonk 0.3.
+The initial measurement found 25 affected default combinations and 22 Persian
+combinations. The test rejects additional rows and requires fixed rows to be
+removed; these entries are existing defects, not desired rendering.
+No mask or shader change accompanies this baseline: the ride rig already
+labels its limbs, paws and tail with their respective regions. The remaining
+splits need visual diagnosis before changing ownership. The measurement ran
+on a queue worker; the subsequent review-render, build and unittest job
+failed with queue exit 125 before executing, so this baseline does not claim
+visual review or a passing full build.
