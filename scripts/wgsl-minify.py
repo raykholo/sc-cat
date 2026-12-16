@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic WGSL token minifier. Only declared plugin spellings are shortened.
+"""Deterministic WGSL minifier with verified token normalization.
 
 A single injective spelling map preserves shadowing. Host members, swizzles,
 attributes, external calls, and types are excluded, even when locally declared.
-Every invocation verifies the complete token stream after emitting it.
+Every invocation verifies the complete live token stream after emitting it,
+normalizing only equivalent literals, vector aliases, and enclosing parentheses.
 """
 import itertools
 from collections import Counter
@@ -54,8 +55,95 @@ def lex(source):
     return result
 
 
-def minify(source):
-    tokens = lex(source)
+def live_tokens(tokens):
+    """Drop unreferenced top-level functions and constants without attributes."""
+    while True:
+        counts = Counter(v for k, v in tokens if k == 'id')
+        remove = set()
+        depth = 0
+        start = 0
+        i = 0
+        while i < len(tokens):
+            value = tokens[i][1]
+            if depth == 0 and value in ('fn', 'const'):
+                name = tokens[i+1][1]
+                end = i+2
+                if value == 'fn':
+                    while tokens[end][1] != '{':
+                        end += 1
+                    balance = 1
+                    end += 1
+                    while balance:
+                        balance += (tokens[end][1] == '{') - (tokens[end][1] == '}')
+                        end += 1
+                else:
+                    while tokens[end][1] != ';':
+                        end += 1
+                    end += 1
+                if (counts[name] == 1 and name not in HOST and
+                        not name.startswith(('sc_', 'Sc')) and
+                        not any(v == '@' for _, v in tokens[start:i])):
+                    remove.update(range(i, end))
+                i = end
+                start = i
+                continue
+            depth += (value == '{') - (value == '}')
+            if depth == 0 and value in ('}', ';'):
+                start = i+1
+            i += 1
+        if not remove:
+            return tokens
+        tokens = [t for i, t in enumerate(tokens) if i not in remove]
+
+
+def canonical(tokens):
+    """Normalize live code using equivalent spellings and expression grouping."""
+    tokens = live_tokens(tokens)
+    declared = {v for i, (k, v) in enumerate(tokens) if k == 'id' and
+                ((i and tokens[i-1][1] in ('fn', 'struct', 'alias', 'var', 'let', 'const')) or
+                 (i+1 < len(tokens) and tokens[i+1][1] == ':'))}
+    suffixes = {'f32': 'f', 'i32': 'i', 'u32': 'u', 'f16': 'h'}
+    out = []
+    i = 0
+    while i < len(tokens):
+        kind, value = tokens[i]
+        if (re.fullmatch(r'vec[234]', value) and
+                [v for _, v in tokens[i+1:i+4]] in
+                [['<', t, '>'] for t in suffixes] and
+                value + suffixes[tokens[i+2][1]] not in declared):
+            out.append(('id', value + suffixes[tokens[i+2][1]]))
+            i += 4
+            continue
+        if kind == 'number' and not value.lower().startswith('0x'):
+            # Keep the decimal point, exponent, and suffix: the WGSL type is unchanged.
+            value = re.sub(r'^(0)(?=\.)', '', value)
+            value = re.sub(r'(?<=\.)0+(?=[eEfh]|$)', '', value)
+            if value.startswith('.') and (len(value) == 1 or value[1] in 'eEfh'):
+                value = '0' + value
+        out.append((kind, value))
+        i += 1
+    # WGSL conditions allow an expression without enclosing parentheses.
+    remove = set()
+    for i, (_, value) in enumerate(out[:-1]):
+        if value not in ('if', 'while', 'switch', 'return') or out[i+1][1] != '(':
+            continue
+        depth = 0
+        for j in range(i+1, len(out)):
+            if out[j][1] == '(':
+                depth += 1
+            elif out[j][1] == ')':
+                depth -= 1
+                if depth == 0:
+                    # Only strip the complete expression, never a leading subexpression.
+                    if j+1 < len(out) and out[j+1][1] == (';' if value == 'return' else '{'):
+                        remove.update((i+1, j))
+                    break
+    return [t for i, t in enumerate(out) if i not in remove]
+
+
+def minify(source, *, renames=None):
+    original = lex(source)
+    tokens = canonical(original)
     values = [v for _, v in tokens]
     declared = set()
     functions = set()
@@ -75,6 +163,9 @@ def minify(source):
     for m in re.finditer(r'\bvar\s*<[^>]*>\s*([A-Za-z_]\w*)', ' '.join(values)):
         declared.add(m[1])
     protected = WORDS | HOST
+    spelling = ' '.join(values)
+    protected.update(re.findall(r'@ (?:compute|vertex|fragment)\b[^{};]*?\bfn (\w+)', spelling))
+    protected.update(re.findall(r'@ binding\b[^;{}]*?\bvar(?: <[^>]*>)? (\w+)', spelling))
     for i, (kind, value) in enumerate(tokens):
         if kind != 'id':
             continue
@@ -90,10 +181,15 @@ def minify(source):
              for chars in itertools.product('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', repeat=n))
     mapping = {}
     counts = Counter(values)
+    short = None
     for value in sorted(declared - protected, key=lambda v: (-counts[v], v)):
-        short = next(n for n in names if n not in occupied and not re.fullmatch(r'[xyzwrgba]{2,4}', n))
+        if short is None:
+            short = next(n for n in names if n not in occupied and not re.fullmatch(r'[xyzwrgba]{2,4}', n))
+        if len(short) >= len(value):
+            continue  # Existing short locals already occupy their safest spelling.
         occupied.add(short)
         mapping[value] = short
+        short = None
     expected = [(k, mapping.get(v, v) if k == 'id' else v) for k, v in tokens]
     out = ''
     previous = None
@@ -109,6 +205,11 @@ def minify(source):
         out += value
         previous = token
     assert lex(out) == expected, 'token round trip failed'
+    inverse = {v: k for k, v in mapping.items()}
+    restored = [(k, inverse.get(v, v) if k == 'id' else v) for k, v in lex(out)]
+    assert restored == canonical(original), 'source equivalence failed'
+    if renames is not None:
+        renames.update(mapping)
     assert len(set(mapping.values())) == len(mapping)
     for kind, value in tokens:
         if kind == 'id' and (value in protected or value.startswith(('sc_', 'Sc'))):
