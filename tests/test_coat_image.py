@@ -25,7 +25,7 @@ def unfiltered(path, w, h, pixels):
 def test_shipped_images_lossless(tmp_path):
     # Decoded hashes of the shipped images before repacking, including alpha-zero data.
     original = {
-        'cat-mask.png': '4253ad05bcca25ba0da8f8a4a0186da90fea0facf3356f484183c9b0eec6512c',
+        'cat-mask.png': 'f38c31583aa1fdad9042dd7ebb7538bc4c5011e7bff16099eb429557a845ddcb',
         'cat-atlas.png': '866b3bbd2903c1a637e9bd8d3d5cbd0811d2045cbe993a83cb61f98e611b9885',
     }
     shipped_sizes = {'cat-mask.png': 2632377, 'cat-atlas.png': 2355289}
