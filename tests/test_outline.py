@@ -236,6 +236,45 @@ KNOWN_FOOD_WARP_PIECES = {
 
 
 class OutlineTests(unittest.TestCase):
+    def test_outline_colour_every_coat_and_pose(self):
+        """Opaque dark silhouette texels should use the shared brown ink.
+
+        Ignore faint coverage and bright fur: those are blends with the background,
+        rather than outline-weight samples. Report cell coordinates for review.
+        """
+        layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
+        w, _, atlas = p.image.read(ROOT/'src/cat-atlas.png')
+        _, _, mask = p.image.read(ROOT/'src/cat-mask.png')
+        width, height = layout['cell_px']
+        ink = (74, 38, 20)
+        failures = []
+        for path in sorted((ROOT/'coats').glob('*.json')):
+            if path.name == 'coat.schema.json':
+                continue
+            coat = p.check.load(path)
+            for animation in layout['animations']:
+                if animation['name'] in ('treat', 'bowl'):
+                    continue  # Props have their own ink.
+                n = animation['first']
+                for amount in (0, .3, 1):
+                    raw = p.frame(coat, n, w, atlas, mask, layout, amount)
+                    bad = []
+                    for y in range(1, height-1):
+                        for x in range(1, width-1):
+                            i = (y*width+x)*4
+                            r, g, b, a = raw[i:i+4]
+                            if a < 240 or max(r, g, b) > 170 or .2126*r+.7152*g+.0722*b > 105:
+                                continue
+                            if not any(raw[((y+dy)*width+x+dx)*4+3] < 128
+                                       for dx, dy in ((-1,0),(1,0),(0,-1),(0,1))):
+                                continue
+                            if max(abs(c-k) for c, k in zip((r,g,b), ink)) > 40:
+                                bad.append((x, y, r, g, b))
+                    if bad:
+                        failures.append(f'{path.stem} {animation["name"]} frame {n} chonk {amount}: '
+                                        f'{len(bad)} texels; {bad[:3]}')
+        self.assertFalse(failures, '\n'+'\n'.join(failures))
+
     def test_lean_tail_root_is_closed(self):
         from tail_root import contacts, join_pixels
         layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
