@@ -94,8 +94,6 @@ def warp_pieces(name, poses, amounts, frames=None):
 KNOWN_WARP_PIECES = {
     ('sit', 45, 0.0),
     ('sit', 47, 0.0),
-    ('sit', 53, 0.0),
-    ('sit', 54, 0.0),
     ('groom', 67, 0.0),
     ('groom', 67, 1.0),
     ('groom', 69, 1.0),
