@@ -37,3 +37,16 @@ docs/coat-mask.md	belly, the Persian's fur moves with it and passes	A clause wit
 docs/coat-mask.md	mask, and its frontal head and ruff	Two clauses; "frontal head and ruff" is a pair.
 src/coat.wgsl	head, its ears and whiskers	Appositive: the head, with its own pair of ears and whiskers.
 tests/test_outline.py	out, so a stray speck or a	A result clause with an either/or pair.
+art/hole-study/hole.py	corners, for display and a	A two-item purpose clause: for display and a sanity check.
+art/treat-study/studies.py	it, now and then	"Now and then" is an idiom, not a list.
+docs/chonk.md	baseline, it sorts components by size and collects	Two verbs after an introductory phrase.
+docs/chonk.md	amount, not a permitted number or size	Two-item contrast, not a list.
+docs/chonk.md	fixes, correct the drawing or mask	Introductory phrase, then a two-item choice.
+docs/png-compression.md	byte, including RGB under zero alpha and the	Two examples after "including".
+media/review/tail-root/README.md	unchanged, so these are both the before and after	Clause, then a before and after pair.
+media/review/tail-root/README.md	texels, stopping at background or any	Participle phrase with a two-item choice.
+media/review/treat-bowl.md	chonk, and Persian coats added fur and recoloured	Two verbs in the second clause.
+media/review/treat-bowl.md	tail_up, and peek for default and Persian	A pair of coats after a complete list.
+media/review/tree-outline.md	sheet, before on the left and after	Before and after pair.
+tests/test_coats.py	shape', 'expected patch or band'	Code argument separator, then a two-item choice.
+tests/test_coats.py	at', 'expected u and v'	Code argument separator, then a pair.

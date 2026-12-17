@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('preview', ROOT/'scripts/coat-preview.py')
@@ -14,18 +15,19 @@ w, _, atlas = p.image.read(ROOT/'src/cat-atlas.png')
 _, _, mask = p.image.read(ROOT/'src/cat-mask.png')
 cw, ch = layout['cell_px']
 animations = {a['name']: a for a in layout['animations']}
+frames_cache = p.module('reuse', ROOT/'scripts/coat-reuse.py').Frames(p, layout, '--reuse-previews' in sys.argv)
 scratch = ROOT/'.lane/breeds'
 scratch.mkdir(parents=True, exist_ok=True)
 for breed in ('persian', 'scottish-fold'):
     coat = p.check.load(ROOT/f'coats/{breed}.json')
-    p.render(coat, ROOT/f'docs/img/{breed}.png')
+    frames_cache.render(coat, ROOT/f'docs/img/{breed}.png')
     frames = []
     # Show every chonk extreme in the same walk/sit/loaf sequence.
     for amount in (0, .3, 1):
         for pose in ('walk', 'sit', 'loaf'):
             a = animations[pose]
             for i in range(a['frames']):
-                pixels = p.frame(coat, a['first']+i, w, atlas, mask, layout, amount)
+                pixels = frames_cache(coat, a['first']+i, w, atlas, mask, layout, amount)
                 path = scratch/f'{breed}-{amount}-{pose}-{i}.png'
                 p.image.write(path, cw, ch, pixels)
                 frames.extend(['-delay', str(round(100/a['fps'])), str(path)])
@@ -58,7 +60,7 @@ walk = animations['walk']['first']
 frames = []
 for amount in (.3, 1):
     path = scratch/f'persian-walk-{amount}.png'
-    p.image.write(path, cw, ch, p.frame(p.check.load(ROOT/'coats/persian.json'),
+    p.image.write(path, cw, ch, frames_cache(p.check.load(ROOT/'coats/persian.json'),
                   walk, w, atlas, mask, layout, amount))
     frames.append(str(path))
 subprocess.run(['magick', *frames, '+append', '-background', '#eef1f4',
@@ -73,7 +75,7 @@ for pose in ('walk', 'run', 'look_up'):
         cells = []
         for i in range(a['frames']):
             path = scratch/f'persian-{amount}-{pose}-{i}.png'
-            p.image.write(path, cw, ch, p.frame(p.check.load(ROOT/'coats/persian.json'),
+            p.image.write(path, cw, ch, frames_cache(p.check.load(ROOT/'coats/persian.json'),
                           a['first']+i, w, atlas, mask, layout, amount))
             cells.append(str(path))
         row = scratch/f'{pose}-{amount}-row.png'

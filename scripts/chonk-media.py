@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('preview',ROOT/'scripts/coat-preview.py')
 p=importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
@@ -12,6 +13,7 @@ w,h,atlas=p.image.read(ROOT/'src/cat-atlas.png')
 _,_,mask=p.image.read(ROOT/'src/cat-mask.png')
 cw,ch=layout['cell_px']
 animations={a['name']:a for a in layout['animations']}
+frames_cache = p.module('reuse', ROOT/'scripts/coat-reuse.py').Frames(p, layout, '--reuse-previews' in sys.argv)
 # Identity compares against direct atlas reads, independently of the warp.
 count=0
 for n in range(sum(a['frames'] for a in layout['animations'])):
@@ -28,7 +30,7 @@ for name,amount in [('lean',0),('default',.3),('max',1)]:
  for pose in ('walk','sit','loaf','groom','stretch','nap','pounce'):
   a=animations[pose]
   for i in range(a['frames']):
-   raw=p.frame(p.DEFAULT,a['first']+i,w,atlas,mask,layout,amount)
+   raw=frames_cache(p.DEFAULT,a['first']+i,w,atlas,mask,layout,amount)
    path=scratch/f'{name}-{pose}-{i}.png'
    p.image.write(path,cw,ch,raw)
    frames.extend(['-delay',str(round(100/a['fps'])),str(path)])
