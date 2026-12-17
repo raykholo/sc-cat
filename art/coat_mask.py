@@ -12,6 +12,8 @@ def fluff(art,mask,w,out,wall_legs=()):
     """Blue byte of an untouched texel (R = 0): 0 is far from the Persian's fur; otherwise the signed
     distance beyond its fluffy edge is 3 - B/32 px.  Leg lines stay; body and tail fur form one continuous outline."""
     cw,ch=art.LAYOUT['cell_px']; cols=art.LAYOUT['columns']
+    assert len(art.frame_list())<=211, 'cells 211–214 are reserved for the belly field'
+    assert (cw,ch)==(255,165)
     reach=int(sum(TAIL_FLUFF[:2]))+3
     ring=sorted((math.hypot(i,j),i,j) for i in range(-reach,reach+1) for j in range(-reach,reach+1) if i or j)
     for n,(name,_) in enumerate(art.frame_list()):
@@ -46,11 +48,20 @@ def fluff(art,mask,w,out,wall_legs=()):
                     if d>size+3: break
                     xx,yy=x+i,y+j
                     t=((oy+yy)*w+ox+xx)*4
-                    if 1<=xx<cw-1 and 1<=yy<ch-1 and not mask[t]:
+                    if 1<=xx<cw-1 and 1<=yy<ch-1 and (not mask[t] or n<24):
                         e=d-size
                         if r==1: body_fur.add((xx,yy))
                         if e<found.get((xx,yy),(3,0))[0]: found[xx,yy]=(e,r)
         for (x,y),(e,region) in found.items():
+            # Preserve the complete lower-body field in four unused mask cells,
+            # without overwriting the painted leg's local coordinates.
+            if n<24 and y>=55 and region==1:
+                index=(n*110+y-55)*cw+x
+                cell=211+index//(cw*ch*4)
+                pixel,channel=divmod(index%(cw*ch*4),4)
+                q=((cell//cols*ch+pixel//cw)*w+cell%cols*cw+pixel%cw)*4+channel
+                mask[q]=max(0,min(255,round((3-e)*32)))
+            if mask[((oy+y)*w+ox+x)*4]: continue
             # The overlap travels with the torso, avoiding a stationary tail fringe
             # cutting through the expanding back at maximum weight.
             if (x,y) in body_fur: region=1
@@ -122,14 +133,21 @@ def tail_slivers(raw,cw,ch):
                 for x,y in piece: raw[(y*cw+x)*3+1]=3
     return raw
 
-def owner(raw,x,y,cw,ch):
+def owner(raw,x,y,cw,ch,head_strokes=False):
     """Region a visible untouched texel borders when its painted 8-neighbours agree; otherwise the stroke
-    drawn there, or for antialiased fringe the nearest drawn stroke or fill. None when no painted texel lies within the shader's 4 px lookup."""
+    drawn there, or for antialiased fringe the nearest drawn stroke or fill. Curled nap head ink
+    keeps its drawn owner across the tail; otherwise no paint within 4 px means no label."""
     def drawn(xx,yy):
         p=(yy*cw+xx)*3
         return raw[p+2]==1
     near=[(i*i+j*j,i,j) for j in range(-4,5) for i in range(-4,5)
           if 0<=x+i<cw and 0<=y+j<ch]
+    # Keep head ink (including whiskers laid across the tail) with the face,
+    # even when the only neighbouring paint belongs to the tail.
+    strokes = sorted((d,i,j) for d,i,j in near if d<=8 and drawn(x+i,y+j))
+    if head_strokes and strokes:
+        _,i,j = strokes[0]
+        if raw[((y+j)*cw+x+i)*3+1]==0: return 0
     if not any(1<=raw[((y+j)*cw+x+i)*3]<=8 for _,i,j in near): return None
     # An outline bordering one painted region belongs to it, whichever stroke drew it last.
     border={raw[((y+j)*cw+x+i)*3+1]&3 for d,i,j in near if d<=2 and 1<=raw[((y+j)*cw+x+i)*3]<=8}
@@ -148,9 +166,11 @@ def render(art,out):
   def wrap(fn,reg):
    @functools.wraps(fn)
    def call(svg,*a,**kw):
+    owner=kw.get('mask_region',reg)
+    if owner is None: owner=reg
     start=len(svg.body); result=fn(svg,*a,**kw)
     content=svg.body[start:]; del svg.body[start:]
-    svg.body.extend([f'<g data-region="{reg}">'+''.join(content)+'</g>']); return result
+    svg.body.extend([f'<g data-region="{owner}">'+''.join(content)+'</g>']); return result
    return call
   setattr(art,name,wrap(original,region))
  cw,ch=art.LAYOUT['cell_px']; w,h=art.LAYOUT['size_px']; atlas=bytearray(w*h*4)
@@ -212,7 +232,7 @@ def render(art,out):
      under=body[y*cw+x]>127
      dest=(((n//art.LAYOUT['columns'])*ch+y)*w+(n%art.LAYOUT['columns'])*cw+x)*4
      if not 1<=part<=8 or reg not in boxes:
-      if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch)
+      if shipped[dest+3]: outlines[dest]=owner(raw,x,y,cw,ch,head_strokes=name=='nap' and i>=2)
       if under: atlas[dest+1]=128
       continue
      x0,y0,x1,y1=boxes[reg]; u=round((x1-x)/max(1,x1-x0)*255); v=round((y-y0)/max(1,y1-y0)*255)
@@ -226,6 +246,12 @@ def render(art,out):
   # After the fur and leg fields, which keep their own G bits (0, 1, and 7).
   for dest,reg in outlines.items():
    if reg is not None: atlas[dest+1]=atlas[dest+1]&131|4|reg<<3
+  # Reserved cell 215 stores the actual head rig, without the Persian ruff offset.
+  for n,head in enumerate(art.head_anchors(fold=True)):
+   if head:
+    x,y,turn,scale,_=head
+    dest=((215//art.LAYOUT['columns']*ch)*w+215%art.LAYOUT['columns']*cw+n)*4
+    atlas[dest:dest+4]=bytes((round(x),round(y),round(turn*256/360)%256,round(scale*64)))
   image.write(Path(out)/'cat-mask.png',w,h,atlas)
  finally:
   for name,fn in originals.items(): setattr(art,name,fn)

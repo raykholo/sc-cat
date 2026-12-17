@@ -50,3 +50,4 @@ media/review/treat-bowl.md	tail_up, and peek for default and Persian	A pair of c
 media/review/tree-outline.md	sheet, before on the left and after	Before and after pair.
 tests/test_coats.py	shape', 'expected patch or band'	Code argument separator, then a two-item choice.
 tests/test_coats.py	at', 'expected u and v'	Code argument separator, then a pair.
+media/review/still-review.md	adjustment, the two mask tests and the	Introductory phrase, then a pair of tests.

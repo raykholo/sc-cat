@@ -20,11 +20,52 @@ def mask():
     return w, h, data, layout
 
 
+def belly_cell(x, y, layout):
+    """Reserved cells 211-214 (Persian belly field) and 215 (head anchors)."""
+    cw, ch = layout['cell_px']
+    return 211 <= y // ch * layout['columns'] + x // cw <= 215
+
+
+def check_anchors(mask):
+    """Cell 215: one RGBA head anchor per animation cell along its first row, zero elsewhere."""
+    w, _, data, layout = mask
+    cw, ch = layout['cell_px']
+    cell = 215
+    ox, oy = cell % layout['columns'] * cw, cell // layout['columns'] * ch
+    rows = [bytes(data[((oy+y)*w+ox)*4:((oy+y)*w+ox+cw)*4]) for y in range(ch)]
+    assert not any(b for row in rows[1:] for b in row), 'head anchor cell beyond its first row'
+    heads = [rows[0][i*4:i*4+4] for i in range(cw)]
+    assert sum(1 for t in heads if t[3]) >= 24, 'too few head anchors'
+
+
+def check_belly(mask):
+    w, _, data, layout = mask
+    cw, ch = layout['cell_px']
+    packed = bytearray()
+    for cell in range(211, 215):
+        ox, oy = cell % layout['columns'] * cw, cell // layout['columns'] * ch
+        for y in range(ch):
+            q = ((oy+y)*w+ox)*4
+            packed.extend(data[q:q+cw*4])
+    used = 24*110*cw
+    assert not any(packed[used:]), 'unused belly-field padding'
+    for frame in range(24):
+        field = packed[frame*110*cw:(frame+1)*110*cw]
+        assert any(field), f'missing belly field {frame}'
+        # The generator leaves a one-pixel cell border; y=164 is padding.
+        assert not any(field[-cw:])
+        assert not any(field[::cw]) and not any(field[cw-1::cw])
+
+
 def test_byte_fields(mask):
-    w, _, data, _ = mask
+    w, _, data, layout = mask
+    check_belly(mask)
+    check_anchors(mask)
     wrong = []
     counts = {'paint': 0, 'under': 0, 'outline': 0, 'fur': 0, 'ring': 0}
     for q in range(0, len(data), 4):
+        if belly_cell(q//4 % w, q//4//w, layout):
+            continue
         r, g, b, a = data[q:q+4]
         reason = None
         if r:
@@ -61,10 +102,13 @@ def test_byte_fields(mask):
 def test_no_tail_cut_leg_slivers(mask):
     """8-connected leg paint plus labelled outline, independently of the generator."""
     w, h, data, layout = mask
+    check_belly(mask)
     cw, ch = layout['cell_px']
     wrong = []
     for oy in range(0, h, ch):
         for ox in range(0, w, cw):
+            if belly_cell(ox, oy, layout):
+                continue
             regions, painted = {}, set()
             for y in range(ch):
                 for x in range(cw):

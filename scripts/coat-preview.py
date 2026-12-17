@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = '0c9e58492575505d279023c26ada5882a44062c90769bdbfb32e62ed65f3443a'
+COAT_WGSL_SHA256 = 'ae1a99bf83678f8c2f7e32894541ee48123c156a3d0ec9924f79036a46c1994d'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -99,19 +99,15 @@ def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
 def breed_source(x,y,cw,ch,mask_at,breed):
  if breed not in ('persian','scottish-fold'): return x,y
  if breed!='scottish-fold': return x,y
- original=mask_at(x,y)
- near=original; offset=(0,0); best=100
- for j in (-1,0,1):
-  for i in (-1,0,1):
-   dx,dy=i*.024,j*.036
-   m=mask_at(round(x+dx*cw),round(y+dy*ch))
-   if m[0] and dx*dx+dy*dy<best:
-    near=m; offset=(dx,dy); best=dx*dx+dy*dy
- if best==100: return x,y
- region=near[1]&3; u,v=near[2]/255+offset[0]/.24,near[3]/255-offset[1]/.32
- def smooth(a,b,x):
-  t=max(0,min(1,(x-a)/(b-a))); return t*t*(3-2*t)
- if region==0 and v<.46: return x,y-.11*(1-smooth(0,.46,v))*ch
+ head=getattr(mask_at,'fold_head',None)
+ if not head or not head[3]: return x,y
+ hx,hy,turn,encoded=head; scale=encoded/64
+ c,s=math.cos(turn*math.tau/256),math.sin(turn*math.tau/256)
+ dx,dy=(x-hx)/scale,(y-hy)/scale
+ px,py=dx*c+dy*s,dy*c-dx*s
+ if abs(px)<25 and -40<py<-6:
+  shift=(py+6)*1.5*scale
+  return x-s*shift,y+c*shift
  return x,y
 
 def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
@@ -125,6 +121,15 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   p=((oy+y)*w+ox+x)*4
   return data[p:p+4]
  def mask_at(x,y): return at(mask,x,y)
+ def fur_field(x,y):
+  index=(n*110+y-55)*cw+x
+  cell=211+index//(cw*ch*4); pixel,channel=divmod(index%(cw*ch*4),4)
+  q=((cell//layout['columns']*ch+pixel//cw)*w+cell%layout['columns']*cw+pixel%cw)*4
+  return mask[q+channel]
+ mask_at.fur_field=fur_field
+ q=((215//layout['columns']*ch)*w+215%layout['columns']*cw+n)*4
+ mask_at.fold_head=mask[q:q+4]
+ mask_at.number=n
  mask_at.regions={}
  mask_at.body={}
  mask_at.walk=n<16
@@ -170,8 +175,13 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
 
 def fur_at(x,y,cw,ch,mask_at,amount,size,bounds):
  """Mirror of fur() in src/coat.wgsl."""
- m=mask_at(*chonk_source(x,y,cw,ch,mask_at,amount,size,bounds))
- return mask_at(x,y) if not mask_at.walk and m[0] and m[1]&3==2 else m
+ sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
+ m=mask_at(sx,sy)
+ fx=max(0,min(cw-1,round(sx))); fy=max(0,min(ch-1,round(sy)))
+ if mask_at.number<24 and fy>=55:
+  field=mask_at.fur_field(fx,fy)
+  if field or (m[0] and m[1]&3==2): return (0,1,field,0)
+ return mask_at(x,y) if mask_at.number>=24 and m[0] and m[1]&3==2 else m
 
 def over(rgb,a,under):
  ua=under[3]/255; alpha=a+ua*(1-a)
@@ -191,7 +201,9 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    p=(y*cw+x)*4
    out=bytes(result[p:p+4])
    o=mask_at(x,y)
-   if n<16 and leg and not o[0] and o[3]: out=bytes((74,38,20,o[3]))
+   sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,body_bounds[n])
+   warped=mask_at(sx,sy)
+   if n<24 and y>=55 and (not warped[0] or warped[1]&3==2): out=bytes(4)
    if head:
     hx,hy,turn,scale,eyes=head
     dx,dy=x-hx,y-hy; c,s=math.cos(turn*math.tau/64),math.sin(turn*math.tau/64)
@@ -200,7 +212,12 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    if m[0]==0 and m[2]>0:
     e=3-m[2]/32; t=max(0,min(1,e+1.5))
     col=[a*(1-t)+b*t for a,b in zip(fur,ink)]; a=max(0,min(1,1.5-e))
-    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if leg and (n>=16 or o[0]) else over(col,a,out)
+    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if n>=24 and leg else over(col,a,out)
+   if n<24:
+    if o[0] and o[1]&3==2:
+     paint=coat(at(atlas,x,y),o,file)
+     out=over([v/255 for v in paint[:3]],paint[3]/255,out)
+    if not o[0] and o[3]: out=over(ink,o[3]/255,out)
    if head:
     qx,qy=px+127.5,py+55.2
     if 0<=qx<=cw-1 and 0<=qy<=ch-1:

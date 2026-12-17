@@ -77,24 +77,30 @@ EXCEPTIONS = {
         {'15': 1, '1': 1, '255': 3, '8': 1, '16': 1, '24': 1,
          '3.14159': 2, '1.5': 1, '&255': 3, '>>8': 1, '>>16': 1, '>>24': 1},
         {'0.3': 1, '0': 4, '155': 1, '2': 1, '156': 3}),
-    # Palette breed IDs become strings; scalar vector indexing, explicit
-    # (-1,0,1) offsets, and an expanded smoothstep add Python literals.
-    'breed_uv': ({'15': 1}, {'0': 2, '1': 3, '3': 2, '255': 1, '2': 1}),
+    # Fold anchors are fetched from mask cell 215 in WGSL; Python receives
+    # the bytes as a mask-reader attribute. WGSL uses radians per byte,
+    # whereas Python uses tau/256. Palette breed IDs become strings.
+    'breed_uv': ({'15': 1, '0': 3, '2': 1, '215': 1, '0.5': 2, '0.02454369': 1}, {'3': 1, '256': 2}),
     # Python uses truthiness, byte indices, and exclusive range(-4,5).
     'art_region': ({'0': 1, '4': 2}, {'5': 2, '1': 4}),
     # Palette lookups become amount/breed attributes; truthiness replaces
     # zero tests, and Python spells the invalid vec2(-1) twice per return.
     'body_source': ({'15': 3, '0': 1}, {'1': 2}),
-    # Cell >=16 is the precomputed not-walk flag; Python indexes G as [1].
-    'fur': ({'16': 1}, {'1': 1}),
+    # WGSL inlines reserved-cell addressing; Python's fur_field helper does
+    # that unpacking outside fur_at. Python indexes G and clamps scalar axes.
+    # The explicit WGSL field > 0 balances Python's extra scalar clamp zeros.
+    'fur': ({'55': 1, '110': 1, '255': 3, '168300': 2, '4': 3,
+             '211': 1, '0.5': 1}, {'1': 3}),
     # WGSL unpacks head bits; Python receives JSON tuples and uses tau/64.
     # CPU bilinear sampling, RGBA byte indices/conversions and explicit
     # ink (74,38,20) replace vector operations, INK, and atlas sampling.
+    # CPU spells walking (<24) at each use; WGSL saves it once. CPU
+    # clears with bytes(4), and separately indexes/composites each RGBA value.
     'persian': (
         {'16': 1, '8': 1, '63': 1, '0.0981748': 1, '22': 1, '30': 1,
          '&255': 3, '>>8': 1, '>>16': 1, '&63': 1, '>>22': 1, '>>30': 1},
-        {'74': 2, '255': 4, '38': 2, '20': 2, '4': 6, '3': 9,
-         '0': 1, '2': 1, '1': 8, '64': 2, '128': 1}),
+        {'74': 1, '255': 7, '38': 1, '20': 1, '4': 7, '3': 11,
+         '24': 2, '2': 1, '1': 10, '64': 2, '128': 1}),
 }
 
 
