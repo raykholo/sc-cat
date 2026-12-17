@@ -239,7 +239,7 @@ for (const scene of SCENES) {
     if (i - from >= second) speeds.push(Math.abs(middle[i] - middle[i - second]));
   }
   const trace = process.argv.find(a => a.startsWith('--trace='))?.slice(8).split('-').map(Number);
-  if (trace) for (let i = trace[0]; i < trace[1]; i++) console.log(i, seen[i].mode, `${seen[i].act}/${seen[i].phase}`, middle[i].toFixed(1), 'goal', (seen[i].goal * seen[i].view[0]).toFixed(0), 'pointer', seen[i].pointer.map(Math.round).join());
+  if (trace) for (let i = trace[0]; i < trace[1]; i++) console.log(i, seen[i].mode, `${seen[i].act}/${seen[i].phase}`, middle[i].toFixed(1), 'goal', (seen[i].goal * seen[i].view[0]).toFixed(0), 'sprite', seen[i].sprites[0].rect.map(v => +v.toFixed(1)).join(), 'pointer', seen[i].pointer.map(Math.round).join());
   let pacing = 0;
   // A standing cat settles by part of a step as it stops; that is not a turn.
   for (let i = legs.length - 1; i >= 0; i--) if (legs[i].dist < 4) legs.splice(i, 1);
