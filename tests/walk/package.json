@@ -1,0 +1,7 @@
+{
+  "name": "solidcat-walk-test",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node walk.mjs" },
+  "dependencies": { "pngjs": "7.0.0", "webgpu": "0.6.1" }
+}

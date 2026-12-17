@@ -36,7 +36,7 @@ class Placement:
         # src/cat-space.wgsl: cat_y
         bottom = self.height
         for _, (x, y, w, h) in self.edges:
-            if x + w > self.width - 170*self.k - 16 and y > self.height*.5:
+            if x + w > self.width - 170*self.k - 16 and y > self.height*.5 and w > self.width*.5:
                 bottom = min(bottom, y)
         return max(0, bottom - GROUND*self.k)
 
@@ -58,12 +58,12 @@ class Placement:
         if beside:
             for _, (x, y, w, h) in self.edges:
                 if y < self.cat_y()+GROUND*self.k and y+h > self.cat_y():
-                    for spot in (x-8-self.half, x+w+8+self.half):
+                    for spot in (x-8.5-self.half, x+w+8.5+self.half):
                         if self.free_at(spot):
                             return spot
-        candidates = [self.width*.5, self.half, self.width-self.half]
+        candidates = [self.width*.5, self.half+.5, self.width-self.half-.5]
         for _, (x, y, w, h) in self.edges:
-            candidates.extend((x-8-self.half, x+w+8+self.half))
+            candidates.extend((x-8.5-self.half, x+w+8.5+self.half))
         return next((x for x in candidates if self.free_at(x)), -1)
 
     def floor_obstacle(self, x, next_x):
