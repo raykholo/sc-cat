@@ -161,3 +161,16 @@ previous frame/chonk piece entries and adds none. Review pairs in
 ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
 Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
 `scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.
+
+In sit flick cells 53 and 54 the isolated paw is larger than the automatic
+40-pixel sliver limit. The drawing explicitly assigns that paw to the tail,
+including its outline; the tail root retains tail ownership at the haunch.
+The sit/groom measurement drops from 19 to 17 rows for default and tuxedo,
+and from 3 to 1 for Persian, with no new rows. Sit 45/47 at lean and all
+15 existing groom rows remain. A split of tail texels over leg paint or below
+the body was measured and rejected: it increased default/tuxedo to 47 rows
+and Persian to 4. Raising the sliver limit to 200 for the flick frames left
+all counts unchanged. No shader or colour atlas changes are needed.
+The review sheet `media/review/tail-paw-sit-53.png` pairs before/after rows
+at lean, default, and maximum, with default, tabby, calico, tuxedo, Persian,
+and Scottish Fold in columns.

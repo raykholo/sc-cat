@@ -166,9 +166,11 @@ def render(art,out):
   def wrap(fn,reg):
    @functools.wraps(fn)
    def call(svg,*a,**kw):
+    owner=kw.get('mask_region',reg)
+    if owner is None: owner=reg
     start=len(svg.body); result=fn(svg,*a,**kw)
     content=svg.body[start:]; del svg.body[start:]
-    svg.body.extend([f'<g data-region="{reg}">'+''.join(content)+'</g>']); return result
+    svg.body.extend([f'<g data-region="{owner}">'+''.join(content)+'</g>']); return result
    return call
   setattr(art,name,wrap(original,region))
  cw,ch=art.LAYOUT['cell_px']; w,h=art.LAYOUT['size_px']; atlas=bytearray(w*h*4)
