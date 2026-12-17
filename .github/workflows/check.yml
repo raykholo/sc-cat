@@ -55,6 +55,24 @@ jobs:
           python3 -m pip install pytest pytest-xdist
           python3 -m pytest -q -n auto --durations=10 tests
 
+  # The real shader, frame by frame, on a software Vulkan device: the cat stays in view and off the panels, does
+  # not pace in place, keeps to its speeds, and places only what the host accepts (tests/walk).
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The cat's walk
+        run: |
+          mkdir -p .lane && python3 src/make-placeholder-atlas.py --wgsl > .lane/atlas-layout.wgsl
+          (cd tests/walk && npm ci --no-audit --no-fund)
+          node tests/walk/walk.mjs
+
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -121,7 +139,7 @@ jobs:
 
   check:
     if: always()
-    needs: [quick, tests, package, cli]
+    needs: [quick, tests, walk, package, cli]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

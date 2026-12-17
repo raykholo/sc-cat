@@ -13,11 +13,14 @@ const LEAP_LEN = 1.14;        // the arc, then the landing cells
 const CLIMB_BAND = 2.;
 
 // The arc of a leap from body centre p0 to p1 (world points), `lift` points of height, then the landing.
-fn leap_draw(t: f32, p0: vec2<f32>, p1: vec2<f32>, face: f32, lift: f32) -> Draw {
+// `bend` -1 rises before it moves across; 1 moves across before it drops: round a corner, not through it.
+fn leap_draw(t: f32, p0: vec2<f32>, p1: vec2<f32>, face: f32, lift: f32, bend: f32) -> Draw {
     let k = cat_k();
     if (t < LEAP_AIR) {
         let u = t/LEAP_AIR;
-        let c = mix(p0,p1,u)-vec2<f32>(0.,lift*sin(PI*u));
+        let early = 1.-(1.-u)*(1.-u); let late = u*u*u;
+        let w = select(select(vec2<f32>(u),vec2<f32>(early,late),bend > 0.),vec2<f32>(late,early),bend < 0.);
+        let c = mix(p0,p1,w)-vec2<f32>(0.,lift*sin(PI*u));
         return draw_new(POUNCE.x+select(7.,6.,u < .45),c,vec2<f32>(85.,55.),face,k);
     }
     let tt = t-LEAP_AIR;
@@ -55,6 +58,11 @@ fn climb_start(x: f32) -> Act {
     ac.g = vec4<f32>(bs,0.,0.,0.);
     return ac;
 }
+// Where a cat stands at the left (-1) or right (1) end of a surface.
+fn ledge_in(r: vec4<f32>, side: f32) -> f32 {
+    let inset = min(r.z*.5,30.*cat_k());
+    return select(r.x+inset,r.x+r.z-inset,side > 0.);
+}
 // A floor crossing rises outside the occupied box before crossing its top.
 // The same route handles every occupied surface, including low bars, and gizmos.
 fn floor_cross(x: f32, next: f32) -> Act {
@@ -62,14 +70,15 @@ fn floor_cross(x: f32, next: f32) -> Act {
     if (r.z == 0.) { return ac; }
     let face = select(-1.,1.,next >= x);
     let half = max(cat_size().x*.5,101.*cat_k())+8.;
-    let start = select(r.x+r.z+half,r.x-half,face > 0.);
+    // From where it stands when it is already that close: no step back first.
+    let start = select(min(x,r.x+r.z+half),max(x,r.x-half),face > 0.);
     let end = select(r.x-half,r.x+r.z+half,face > 0.);
     if (!free_at(start) || !free_at(end) || floor_y()-r.y > CLIMB_MAX*ride_scale()) { return ac; }
     if (!box_clear(vec4<f32>(min(start,end)-half+8.,r.y-GROUND*cat_k()-CLIMB_BAND,max(start,end)+half-8.,r.y-1.),r)) { return ac; }
     ac.a = vec4<f32>(A_CLIMB,14.,0.,face);
     ac.e = r; ac.g = vec4<f32>(0.,0.,1.,0.);
     ac = act_at(ac,x,floor_y());
-    return climb_h(ac,start,floor_y()-49.*cat_k(),start,r.y-49.*cat_k());
+    return climb_h(ac,start,floor_y()-49.*cat_k(),ledge_in(r,-face),r.y-49.*cat_k());
 }
 // A ledge is used only when the whole cat stays in view on it: room on top and room beside the wall it climbs.
 fn ledge_ok(r: vec4<f32>, side: f32) -> bool {
@@ -87,7 +96,7 @@ fn roam_start(x: f32, aim: vec2<f32>) -> Act {
         if (aim.x < b.x || aim.x > b.x+b.z || aim.y > b.y+s.y*.5 || aim.y < b.y-s.y*2.) { continue; }
         var side = select(-1.,1.,abs(x-b.x) > abs(x-b.x-b.z));
         for (var n = 0; n < 2; n++) {
-            let foot = select(b.x,b.x+b.z,side > 0.)+side*(53.*k+4.);
+            let foot = select(b.x,b.x+b.z,side > 0.)+side*(74.*k+6.);
             let way = floor_obstacle(x,foot);
             if (ledge_ok(b,side) && (way.z == 0. || all(abs(way-b) < vec4<f32>(1.)))) {
                 ac.a = vec4<f32>(A_CLIMB,0.,0.,side);
@@ -145,17 +154,18 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
         ac = act_at(act_ph(ac,12.),ac.h.z,topy);
     } else if (ph == 12.) {
         let clearance = max(half,101.*k)+8.;
-        let end = select(r.x-clearance,r.x+r.z+clearance,face > 0.);
+        let off = select(r.x-clearance,r.x+r.z+clearance,face > 0.);
+        let end = ledge_in(r,face);
         pos.x += clamp(end-pos.x,-stp,stp);
         ac = act_at(ac,pos.x,topy);
         if (abs(end-pos.x) < 1.) {
             ac = act_ph(ac,13.);
-            ac = climb_h(ac,end,topy-49.*k,end,gy-49.*k);
+            ac = climb_h(ac,end,topy-49.*k,off,gy-49.*k);
         }
     } else if (ph == 13. && t >= LEAP_LEN) {
         return act_end(act_at(ac,ac.h.z,gy),1.);
     } else if (ph == 0.) {
-        let foot = clamp(wallx+side*(55.*k+4.),cat_size().x*.5,view.x-cat_size().x*.5);
+        let foot = clamp(wallx+side*(76.*k+6.),cat_size().x*.5,view.x-cat_size().x*.5);
         let f = select(-1.,1.,foot >= pos.x);
         pos.x += clamp(foot-pos.x,-stp,stp);
         ac = climb_face(act_at(ac,pos.x,gy),f);
@@ -172,7 +182,7 @@ fn climb_update(ac0: Act, dt: f32, view: vec2<f32>) -> Act {
         ac = act_at(ac,pos.x,pos.y);
         if (pos.y <= topy+66.*k) {
             ac = act_ph(ac,2.);
-            ac = climb_h(ac,wallx+side*50.*k,pos.y-26.*k,wallx-side*30.*k,topy-49.*k);
+            ac = climb_h(ac,wallx+side*82.*k,pos.y-26.*k,wallx-side*30.*k,topy-49.*k);
             ac = climb_face(ac,-side);
         }
     } else if (ph == 2. && t >= LEAP_LEN) {
@@ -248,7 +258,7 @@ fn climb_draw(ac: Act, seed: f32) -> Draw {
     let wallx = select(r.x+CLIMB_BAND,r.x+r.z-CLIMB_BAND,side > 0.);
     // The occupied rectangle begins at the surface; CLIMB_BAND is only a wall inset.
     let topy = r.y;
-    if (ph == 11. || ph == 13.) { return leap_draw(t,ac.h.xy,ac.h.zw,face,0.); }
+    if (ph == 11. || ph == 13.) { return leap_draw(t,ac.h.xy,ac.h.zw,face,14.*rs,ph-12.); }
     if (ph == 12.) { return draw_stand(gait(pos.x,face,walk,stride),pos.x,topy,face); }
     if (ph == 0. || ph == 14.) { return draw_stand(gait(pos.x,face,walk,stride),snap(pos.x,face,walk,stride),gy,face); }
     if (ph == 3. || ph == 5.) { return draw_stand(gait(pos.x,face,walk,stride),snap(pos.x,face,walk,stride),topy,face); }
@@ -277,5 +287,5 @@ fn climb_draw(ac: Act, seed: f32) -> Draw {
     }
     // 2, 8, 9: a leap from h.xy to h.zw (body centres)
     let lift = select(38.*rs,min(38.*rs+.35*abs(ac.h.y-ac.h.w),120.*rs),ph == 2.);
-    return leap_draw(t,ac.h.xy,ac.h.zw,face,lift);
+    return leap_draw(t,ac.h.xy,ac.h.zw,face,lift,select(0.,-1.,ph == 2.)+select(0.,1.,ph == 8. && gy-topy < CLIMB_LOW*k));
 }

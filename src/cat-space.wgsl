@@ -29,7 +29,8 @@ fn cat_size() -> vec2f { return vec2f(170., 110.)*cat_scale(); }
 fn cat_y() -> f32 { var bottom = view_pt().y;
 for (var j = 0u; j < cat_occupied_count(); j++) {
 let r = cat_occupied(j);
-if (r.x+r.z > view_pt().x-cat_size().x-16. && r.y > view_pt().y*.5) { bottom = min(bottom,r.y); }
+// Only a strip along the bottom is the floor: a panel docked at the right is in the way, it does not lift the floor.
+if (r.x+r.z > view_pt().x-cat_size().x-16. && r.y > view_pt().y*.5 && r.z > view_pt().x*.5) { bottom = min(bottom,r.y); }
 }
 return max(0.,bottom-GROUND*cat_scale()); }
 fn free_at(x: f32) -> bool {
@@ -73,11 +74,11 @@ if (beside) {
 // The free place nearest to `aim` with the whole body in the view and clear of every panel and bar, or -1.
 fn free_near(aim: f32) -> f32 {
     let half = cat_size().x*.5; let v = view_pt().x;
-    let a = clamp(aim,half+.5,max(half+.5,v-half-.5));
+    let a = clamp(aim,half+8.,max(half+8.,v-half-8.));
     if (free_at(a)) { return a; }
     var best = -1.; var bd = 1.0e9;
     for (var j = 0u; j < 2u*cat_occupied_count()+2u; j++) {
-        var c = select(half+.5,v-half-.5,j == 1u);
+        var c = select(half+8.,v-half-8.,j == 1u);
         if (j > 1u) {
             let r = cat_occupied(j/2u-1u);
             c = select(r.x-8.5-half,r.x+r.z+8.5+half,(j&1u) == 1u);

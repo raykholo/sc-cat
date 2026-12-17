@@ -189,7 +189,7 @@ fn ride_room(p: vec2f) -> bool {
 fn ride_update(ac: Act, ptw: vec2f, dt: f32, view: vec2f, busy: bool) -> Act {
     let rs = ride_scale();
     var r = ride_unpack(ac);
-    // Let go before the cat would hang over, or drop behind, a panel or the side of the view.
+    // Let go before the cat would hang over a panel or leave the view.
     let half = cat_size().x*.5;
     let out = ptw.x < ac.e.x+half || ptw.x > ac.e.y-half || !ride_room(ptw);
     let vw = vec4f(ac.e.x/rs,ac.e.y/rs,floor_y()/rs,0.);

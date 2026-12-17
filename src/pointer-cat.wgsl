@@ -133,7 +133,7 @@ if ((mode == 16. || mode == 17.) && age > 3.) { mode = 2.; }
 let energy = clamp(sc.settings.y,0.,3.);
 let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t; let s_jump = jump;
     let visit = ring(t.z);
-    let spot = free_spot(false);
+    let spot = free_near(v.x);   // the bottom right corner, or the free floor nearest to it
     // A panel that opens on the cat moves it to the nearest free floor at once, so it is never underneath.
     if (ac.a.x == 0. && !free_at(x)) {
         let to = free_near(x);
@@ -231,7 +231,7 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
     var goal = walk.y*v.x;
     if (sc.frame < .5) { goal = x; walk = vec4f(signal,0.,0.,15.); }
     walk.w = min(walk.w+dt,15.);
-    if (ac.a.x == 0. && !reduced && (!busy || (yarn && mode == 8.))) {
+    if (ac.a.x == 0. && ac.m.w == 0. && !reduced && (!busy || (yarn && mode == 8.))) {
         let rs = ride_scale(); let gy = floor_y();
         if (yarn && button.z <= 0. && mode != 3.) {
             // Beside the ball, a paw's reach away.
@@ -244,9 +244,8 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
         } else if (trots() && inside) {
             if (idle_s > 18./energy) { goal = mix(s.x*.5,v.x-s.x*.5,step(.5,fract(sc.time*energy/36.))); }
         } else if (energy == 0. || idle_s > 18.) { goal = spot; }
-        if (clicks != t.y && sc.frame > .5) { goal = spot; }
         goal = free_near(goal);
-        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8.) { ac = roam_start(x,pointer); }
+        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8. && walk.w > 1.5) { ac = roam_start(x,pointer); }
         if (ac.a.x == 0. && energy > 0. && (mode == 2. || mode == 10.) && b.y == mode && quiet > .5 && (flags & 1u) == 0u && visit < 50. && !yarn
             && abs(pointer.x-x) < R_REACH_X*rs && pointer.y > gy-R_REACH_UP*rs && pointer.y < gy-62.*rs && ride_room(pointer)) {
             ac = ride_start(act_zero(),x,pointer/rs,select(-1.,1.,pointer.x >= x));
@@ -274,7 +273,7 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
         if (ac.m.w == 2.) { x = spot; }
         // On free floor in full view, whatever the act did.
         if (!free_at(x)) { x = free_near(x); }
-        goal = x; t.w = stamp_ago(0.);
+        goal = x; t.w = stamp_ago(0.); walk.z = face; walk.w = 0.;
         age = 0.; b.y = mode;
     }
 ac.m = vec4f(idle_s,idle_f,f32(flags),0.);
