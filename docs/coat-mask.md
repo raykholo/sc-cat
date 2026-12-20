@@ -161,3 +161,31 @@ previous frame/chonk piece entries and adds none. Review pairs in
 ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
 Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
 `scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.
+
+The ride outline ratchet in `tests/ride-warp-pieces.json` records the measured
+warp-created pieces for every `ride_*` frame for default and Persian at
+chonk 0, 0.6 and 1. Each row names the pose, atlas frame, and chonk amount,
+followed by the piece sizes and bounds reported by `warp_pieces()` (up to
+three pieces per row). Missing rows had no new pieces relative to chonk 0.3.
+The initial measurement found 25 affected default combinations and 22 Persian
+combinations. The test rejects additional rows and requires fixed rows to be
+removed; these entries are existing defects, not desired rendering.
+The worker baseline confirmed the ride ratchet. The first full pytest run had
+nine scratch-directory setup failures; its 47 other tests passed.
+
+The hanging `ride_dangle` rig now gives its sideways legs body ownership,
+just as the wall cycle does. Their original leg locations still suppress
+Persian fur seeding around paws. Regenerated body bounds include those limbs.
+This removes default frame 123 at lean 0, Persian frame 123 at lean 0,
+and Persian frame 122 at chonk 1; the Fold ratchet also loses frame 123 at 0.
+The remaining ride entries stay in the ratchet rather than changing their limits.
+The ride twist comparison remains unchanged; this fix targets the quarter-turned
+hanging rig, whose horizontal limb joins cannot use the standing-leg compositor.
+Review crops in `media/review/ride-dangle-review.png` put before on the left
+and after on the right: default 123 lean, Persian 122 maximum, and Persian 123
+lean, from top to bottom. `ride-twist-review.png` compares unchanged frame 128
+at lean 0. No golden was refreshed: the full build matched every golden,
+including all house references. The colour atlas and coat shader are unchanged.
+
+The final worker pytest run passed all 56 tests and 468 subtests. The complete
+build ran once to completion; every coat golden matched without refresh.

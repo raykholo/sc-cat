@@ -211,7 +211,8 @@ def render(art,out):
    raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
    # On a wall the paws project sideways from the torso. They must share its
    # horizontal warp; the standing-leg compositor assumes vertical joins.
-   if name=='side':
+   # The hanging ride rig has the same sideways joins after its quarter turn.
+   if name in ('side', 'ride_dangle'):
     for q in range(0,len(raw),3):
      if raw[q+1]==2:
       x,y=(q//3)%cw,(q//3)//cw

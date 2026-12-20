@@ -23,9 +23,10 @@ def unfiltered(path, w, h, pixels):
 
 
 def test_shipped_images_lossless(tmp_path):
-    # Decoded hashes of the shipped images before repacking, including alpha-zero data.
+    # Decoded hashes of the current shipped images, including alpha-zero mask data.
+    # The mask includes body ownership for the sideways ride_dangle limbs.
     original = {
-        'cat-mask.png': '42a2fd09f4431c72ce1a58751ae7d094eb53df56a9bdafb81d779d687c663e60',
+        'cat-mask.png': '2c53d55c029750a89dec4d9fe350fde6e2131c4e8daf13fbd2cce7938c3c0926',
         'cat-atlas.png': '866b3bbd2903c1a637e9bd8d3d5cbd0811d2045cbe993a83cb61f98e611b9885',
     }
     shipped_sizes = {'cat-mask.png': 2632377, 'cat-atlas.png': 2355289}
