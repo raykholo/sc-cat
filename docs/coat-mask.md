@@ -154,3 +154,18 @@ previous frame/chonk piece entries and adds none. Review pairs in
 ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
 Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
 `scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.
+
+The Fold piece ratchet now measures every pose at chonk 0, 0.6, and 1 against
+its chonk 0.3 render: 228 frame/chonk entries before this change, 225 after.
+The three removed entries are nook frames 181–183 at chonk 0. Their crossed
+forelegs now share body ownership, as in side: standing-leg compositing cut
+an isolated pixel from the upper paw fringe. Original leg locations still seed
+Persian fur, so the ownership change does not add fur around the paws.
+`media/review/fold-nook-before.png` and `fold-nook-after.png` show frame 181
+at chonk 0, including the detached upper paw fringe. No goldens or colour atlas are changed. Shader logic is unchanged; generated
+body bounds track the newly owned nook paint.
+
+Compared with the ear lane's 183 entries, the endpoint counts decrease from
+113 to 110 at chonk 0 and stay at 70 at chonk 1. The added measurement at
+chonk 0.6 contributes 45 entries; endpoints gain none. The same nook fix
+also removes three default-coat entries from the tree ratchet.

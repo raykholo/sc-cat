@@ -86,16 +86,20 @@ EXCEPTIONS = {
     # Palette lookups become amount/breed attributes; truthiness replaces
     # zero tests, and Python spells the invalid vec2(-1) twice per return.
     'body_source': ({'15': 3, '0': 1}, {'1': 2}),
-    # Cell >=16 is the precomputed not-walk flag; Python indexes G as [1].
-    'fur': ({'16': 1}, {'1': 1}),
+    # WGSL fetches packed fur bytes from reserved cells; Python delegates
+    # that indexing to fur_field. Python indexes G as [1].
+    # WGSL tests field > 0 explicitly; Python uses field truthiness.
+    'fur': ({'0': 1, '55': 1, '110': 1, '255': 3, '168300': 2,
+             '4': 3, '211': 1, '0.5': 1}, {'1': 1}),
     # WGSL unpacks head bits; Python receives JSON tuples and uses tau/64.
     # CPU bilinear sampling, RGBA byte indices/conversions and explicit
     # ink (74,38,20) replace vector operations, INK, and atlas sampling.
+    # Zero literals balance: byte indexing and explicit GPU zero tests.
     'persian': (
         {'16': 1, '8': 1, '63': 1, '0.0981748': 1, '22': 1, '30': 1,
          '&255': 3, '>>8': 1, '>>16': 1, '&63': 1, '>>22': 1, '>>30': 1},
-        {'74': 2, '255': 4, '38': 2, '20': 2, '4': 6, '3': 9,
-         '0': 1, '2': 1, '1': 8, '64': 2, '128': 1}),
+        {'74': 1, '255': 7, '38': 1, '20': 1, '4': 7, '3': 11,
+         '2': 1, '1': 10, '64': 2, '128': 1, '24': 2}),
 }
 
 

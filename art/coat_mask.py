@@ -211,7 +211,9 @@ def render(art,out):
    raw=tail_slivers(bytearray(subprocess.check_output(['magick','-background','black','+antialias',str(sp),'-depth','8','rgb:-'])),cw,ch)
    # On a wall the paws project sideways from the torso. They must share its
    # horizontal warp; the standing-leg compositor assumes vertical joins.
-   if name=='side':
+   # The nook's crossed forelegs likewise lie across the torso, rather than
+   # standing beneath it. Move their paws and antialiased outlines with it.
+   if name in ('side','nook'):
     for q in range(0,len(raw),3):
      if raw[q+1]==2:
       x,y=(q//3)%cw,(q//3)//cw

@@ -52,7 +52,7 @@ class FoldTests(unittest.TestCase):
     def test_outline_piece_ratchet(self):
         layout = json.loads((ROOT/'art/atlas-layout.json').read_text())
         poses = [a['name'] for a in layout['animations'] if a['name'] != 'persian_head']
-        found = warp_pieces('scottish-fold', poses, (0, .3, 1))
+        found = warp_pieces('scottish-fold', poses, (0, .6, 1))
         known = json.loads((ROOT/'tests/fold-warp-pieces.json').read_text())
         self.assertEqual(set(found), {tuple(row) for row in known}, str(found))
 

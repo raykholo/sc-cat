@@ -8,7 +8,7 @@ under 61,440; the shared shader change saves 26 minified bytes.
 
 `fold-ear-review.png` contains before/after frame pairs at chonk 0, 0.3, and 1.
 Rows are sit, stretch, side, ride_dangle, ride_twist, and duck. The pairs were
-visually inspected, especially the sideways and inverted ears. The ordinary
+visually inspected. Sideways ears and inverted ears received particular attention. The ordinary
 breed stills and animation were regenerated too.
 
 All poses were rendered at all three chonk values. The new marker-render test
@@ -22,8 +22,8 @@ exactly. Only the three Scottish Fold goldens were refreshed, to record the
 corrected ear silhouettes at chonk 0, 0.3, and 1. House goldens were unchanged.
 The build's all-cell identity check reported 8,877,825 pixels with zero differences.
 
-Full unittest discovery ran 40 tests, with five failures and two import errors.
-The worker lacks pytest, so test_chonk_bounds and test_mask_doc cannot import.
+Full unittest discovery ran 40 tests. It reported five failures plus two import errors.
+The worker lacks pytest; test_chonk_bounds and test_mask_doc cannot import.
 The Fold literal allowance was updated and independently passed after review.
 The remaining failures concern unchanged fur/Persian mirror allowances, stale
 Persian nap ratchet entries, and existing tabby walk pieces. The fur and Persian

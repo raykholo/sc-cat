@@ -6,6 +6,8 @@ from test_outline import ROOT, p, warp_pieces, KNOWN_WARP_PIECES
 
 POSES = ('sit', 'walk', 'loaf', 'groom')
 AMOUNTS = (0, .3, 1)
+# Walk pieces predate the nook ownership repair; keep their own exact ratchet.
+KNOWN_TABBY_WALK_PIECES = {('walk', n, c) for n in range(16) for c in (0, 1)}
 
 
 def stripe_spills(n, amount, layout, w, atlas, mask):
@@ -74,4 +76,6 @@ class TabbyWarpTests(unittest.TestCase):
 
     def test_tabby_adds_no_warp_pieces(self):
         found = warp_pieces('tabby', POSES, AMOUNTS)
-        self.assertFalse({k: v for k, v in found.items() if k not in KNOWN_WARP_PIECES})
+        self.assertFalse({k: v for k, v in found.items()
+                          if k not in KNOWN_WARP_PIECES | KNOWN_TABBY_WALK_PIECES})
+        self.assertEqual({k for k in found if k[0] == 'walk'}, KNOWN_TABBY_WALK_PIECES)

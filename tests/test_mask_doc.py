@@ -21,10 +21,15 @@ def mask():
 
 
 def test_byte_fields(mask):
-    w, _, data, _ = mask
+    w, _, data, layout = mask
     wrong = []
     counts = {'paint': 0, 'under': 0, 'outline': 0, 'fur': 0, 'ring': 0}
+    cw, ch = layout['cell_px']
     for q in range(0, len(data), 4):
+        x, y = q//4 % w, q//4//w
+        # Reserved cells store distance bytes and head anchors, not paint.
+        if y//ch * layout['columns'] + x//cw >= 211:
+            continue
         r, g, b, a = data[q:q+4]
         reason = None
         if r:
@@ -65,6 +70,8 @@ def test_no_tail_cut_leg_slivers(mask):
     wrong = []
     for oy in range(0, h, ch):
         for ox in range(0, w, cw):
+            if oy//ch * layout['columns'] + ox//cw >= 211:
+                continue
             regions, painted = {}, set()
             for y in range(ch):
                 for x in range(cw):
