@@ -48,15 +48,15 @@ def fluff(art,mask,w,out,wall_legs=()):
                     if d>size+3: break
                     xx,yy=x+i,y+j
                     t=((oy+yy)*w+ox+xx)*4
-                    if 1<=xx<cw-1 and 1<=yy<ch-1 and (not mask[t] or n<24):
+                    if 1<=xx<cw-1 and 1<=yy<ch-1 and (not mask[t] or n<32):
                         e=d-size
                         if r==1: body_fur.add((xx,yy))
                         if e<found.get((xx,yy),(3,0))[0]: found[xx,yy]=(e,r)
         for (x,y),(e,region) in found.items():
             # Preserve the complete lower-body field in four unused mask cells,
             # without overwriting the painted leg's local coordinates.
-            if n<24 and y>=55 and region==1:
-                index=(n*110+y-55)*cw+x
+            if n<32 and y>=(75 if n<24 else 105) and region==1:
+                index=((n*90+y-75) if n<24 else (2160+(n-24)*60+y-105))*cw+x
                 cell=211+index//(cw*ch*4)
                 pixel,channel=divmod(index%(cw*ch*4),4)
                 q=((cell//cols*ch+pixel//cw)*w+cell%cols*cw+pixel%cw)*4+channel

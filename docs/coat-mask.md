@@ -123,21 +123,23 @@ compositor. The mask generator retains their original leg locations while
 seeding Persian fur, so this ownership does not grow fur around the paws.
 The colour atlas and the shader stay unchanged.
 
-For walk and run (cells 0–23), unused mask cells 211–214 retain a second,
-complete body fur distance field below atlas y = 55. Painted leg bytes keep
-all their original meanings. The Persian reads the extra field throughout
+For walk, run, and stalk (cells 0–31), unused mask cells 211–214 retain a second,
+complete body fur distance field below atlas y = 75 for walk/run and y = 105 for stalk. Painted leg bytes keep
+all their original meanings. Packing fewer upper rows for walk/run frees room
+for stalk without reserving more cells. The Persian reads the extra field throughout
 the lower body, so belly fur continues beneath the legs. Original leg paint
 and brown leg outlines are composited over that silhouette; warped leg
 fringes are cleared before the fur is drawn.
-Samples are bytes packed across RGBA in cell order: index =
-`(frame * 110 + y - 55) * 255 + x`; each cell holds 168300 bytes.
+Samples are bytes packed across RGBA in cell order. For frames 0–23, index =
+`(frame * 90 + y - 75) * 255 + x`; for frames 24–31, index =
+`(2160 + (frame - 24) * 60 + y - 105) * 255 + x`. Each cell holds 168300 bytes.
 Only the Persian reads these reserved cells. The ordinary untouched fur field
 continues to supply the back and tail.
 
 Each packed byte uses the same distance encoding as B: zero means no field,
 and nonzero means signed distance `3 - byte/32` pixels. Channels advance
 R, G, B, A. Pixels then advance across a row and down the cell. There are
-673200 sample bytes (24 frames × 110 rows × 255 columns); the remaining
+673200 sample bytes ((24 frames × 90 rows + 8 frames × 60 rows) × 255 columns); the remaining
 unused bytes in cells 211–214 are zero. The one-pixel cell border is zero.
 These four cells contain no material, region, outline, or leg-ring bytes.
 
@@ -161,3 +163,16 @@ previous frame/chonk piece entries and adds none. Review pairs in
 ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
 Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
 `scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.
+
+The other-pose Persian piece review grouped stalk fragments at the paws and
+lower belly (eight lean frames and one maximum frame), pounce fragments at the
+paws and extended forelegs (12 frame/amount entries), stretch fragments at the
+paws and rear-leg joins (12 entries), pounce_push fragments at the forelegs
+and paws (two entries), and corner fragments around the turning torso
+(six entries). Nap and side have no remaining entries. Stalk has the largest
+fragments: up to 93 pixels in a single detached paw, compared with stretch's
+89 and pounce's 13. Extending the packed belly field to stalk removes all nine
+stalk entries without adding any. Crops in
+`media/review/stalk-{24,26,31}-{0,1}.png` show the lower body before (left) and
+after (right). No golden is refreshed: these poses are outside the golden
+contact sheet, and walk/run retain their existing belly silhouette.

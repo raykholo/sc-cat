@@ -89,18 +89,18 @@ EXCEPTIONS = {
     # WGSL inlines reserved-cell addressing; Python's fur_field helper does
     # that unpacking outside fur_at. Python indexes G and clamps scalar axes.
     # The explicit WGSL field > 0 balances Python's extra scalar clamp zeros.
-    'fur': ({'55': 1, '110': 1, '255': 3, '168300': 2, '4': 3,
+    'fur': ({'105': 1, '75': 1, '24': 2, '2160': 1, '60': 1, '90': 1, '255': 3, '168300': 2, '4': 3,
              '211': 1, '0.5': 1}, {'1': 3}),
     # WGSL unpacks head bits; Python receives JSON tuples and uses tau/64.
     # CPU bilinear sampling, RGBA byte indices/conversions and explicit
     # ink (74,38,20) replace vector operations, INK, and atlas sampling.
-    # CPU spells walking (<24) at each use; WGSL saves it once. CPU
+    # CPU spells walking (<32) at each use; WGSL saves it once. CPU
     # clears with bytes(4), and separately indexes/composites each RGBA value.
     'persian': (
         {'16': 1, '8': 1, '63': 1, '0.0981748': 1, '22': 1, '30': 1,
          '&255': 3, '>>8': 1, '>>16': 1, '&63': 1, '>>22': 1, '>>30': 1},
         {'74': 1, '255': 7, '38': 1, '20': 1, '4': 7, '3': 11,
-         '24': 2, '2': 1, '1': 10, '64': 2, '128': 1}),
+         '32': 2, '2': 1, '1': 10, '64': 2, '128': 1}),
 }
 
 

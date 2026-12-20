@@ -49,8 +49,9 @@ def check_belly(mask):
             packed.extend(data[q:q+cw*4])
     used = 24*110*cw
     assert not any(packed[used:]), 'unused belly-field padding'
-    for frame in range(24):
-        field = packed[frame*110*cw:(frame+1)*110*cw]
+    for frame in range(32):
+        start, rows = (frame*90, 90) if frame<24 else (2160+(frame-24)*60, 60)
+        field = packed[start*cw:(start+rows)*cw]
         assert any(field), f'missing belly field {frame}'
         # The generator leaves a one-pixel cell border; y=164 is padding.
         assert not any(field[-cw:])

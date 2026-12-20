@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'ae1a99bf83678f8c2f7e32894541ee48123c156a3d0ec9924f79036a46c1994d'
+COAT_WGSL_SHA256 = '7bd7e275ee938ced5dc8b0340f5d227a58b4446e83168f18a36e6ce62d8e3654'
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -122,7 +122,7 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
   return data[p:p+4]
  def mask_at(x,y): return at(mask,x,y)
  def fur_field(x,y):
-  index=(n*110+y-55)*cw+x
+  index=((n*90+y-75) if n<24 else (2160+(n-24)*60+y-105))*cw+x
   cell=211+index//(cw*ch*4); pixel,channel=divmod(index%(cw*ch*4),4)
   q=((cell//layout['columns']*ch+pixel//cw)*w+cell%layout['columns']*cw+pixel%cw)*4
   return mask[q+channel]
@@ -178,10 +178,10 @@ def fur_at(x,y,cw,ch,mask_at,amount,size,bounds):
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
  m=mask_at(sx,sy)
  fx=max(0,min(cw-1,round(sx))); fy=max(0,min(ch-1,round(sy)))
- if mask_at.number<24 and fy>=55:
+ if mask_at.number<32 and fy>=(75 if mask_at.number<24 else 105):
   field=mask_at.fur_field(fx,fy)
   if field or (m[0] and m[1]&3==2): return (0,1,field,0)
- return mask_at(x,y) if mask_at.number>=24 and m[0] and m[1]&3==2 else m
+ return mask_at(x,y) if mask_at.number>=32 and m[0] and m[1]&3==2 else m
 
 def over(rgb,a,under):
  ua=under[3]/255; alpha=a+ua*(1-a)
@@ -203,7 +203,7 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    o=mask_at(x,y)
    sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,body_bounds[n])
    warped=mask_at(sx,sy)
-   if n<24 and y>=55 and (not warped[0] or warped[1]&3==2): out=bytes(4)
+   if n<32 and y>=(75 if n<24 else 105) and (not warped[0] or warped[1]&3==2): out=bytes(4)
    if head:
     hx,hy,turn,scale,eyes=head
     dx,dy=x-hx,y-hy; c,s=math.cos(turn*math.tau/64),math.sin(turn*math.tau/64)
@@ -212,8 +212,8 @@ def persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at):
    if m[0]==0 and m[2]>0:
     e=3-m[2]/32; t=max(0,min(1,e+1.5))
     col=[a*(1-t)+b*t for a,b in zip(fur,ink)]; a=max(0,min(1,1.5-e))
-    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if n>=24 and leg else over(col,a,out)
-   if n<24:
+    out=over([v/255 for v in out[:3]],out[3]/255,bytes([round(v*255) for v in col+[a]])) if n>=32 and leg else over(col,a,out)
+   if n<32:
     if o[0] and o[1]&3==2:
      paint=coat(at(atlas,x,y),o,file)
      out=over([v/255 for v in paint[:3]],paint[3]/255,out)

@@ -118,15 +118,6 @@ KNOWN_WARP_PIECES = {
 # Measured at 0, 0.3 and 1; remove entries whenever mask repairs fix them.
 PERSIAN_OTHER_POSES = ('stalk', 'pounce', 'pounce_push', 'stretch', 'nap', 'side', 'corner')
 KNOWN_PERSIAN_OTHER_WARP_PIECES = {
-    ('stalk', 24, 0),
-    ('stalk', 25, 0),
-    ('stalk', 26, 0),
-    ('stalk', 27, 0),
-    ('stalk', 28, 0),
-    ('stalk', 29, 0),
-    ('stalk', 30, 0),
-    ('stalk', 31, 0),
-    ('stalk', 27, 1),
     ('pounce', 32, 0),
     ('pounce', 33, 0),
     ('pounce', 37, 0),
