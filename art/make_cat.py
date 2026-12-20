@@ -650,7 +650,7 @@ def sit_cat(svg, tail_tip=(22.0, 95.0), tail_mid=0.0, ears=(0.0, 0.0), eyes="ope
     body(svg, [(cx - 7, 88), (cx + 1, 74), (cx + 7, 62)], [28, 25, 24])
     leg(svg, (cx + 11, 70), (cx + 15, 102), 17, 17, 1, 7.2, True)
     leg(svg, (cx + 6, 72), (cx + 7, 102), 17, 17, 1, 7.8, False)
-    # The lifted tail cuts this paw off in the first two flick frames.
+    # Sway and flick tails can cut this paw off from its planted leg.
     # Its exposed tip must lean with the tail, including its drawn outline.
     paw(svg, (cx + 12, 101.0), 5.4, mask_region=3 if tucked_paw else None)
     # tail round the front of the paws
@@ -667,7 +667,7 @@ def sit(svg, i):
     """0-3 tail sway (ears at rest), 4-6 slow blink, 7 ears front, 8 ears back, 9-11 tail flick."""
     sway = [0.0, 1.0, 0.0, -1.0][i] if i < 4 else 0.0
     if i < 4:
-        sit_cat(svg, (22.0 + sway * 2.0, 95.0 - abs(sway) * 1.5 + 1.0 * (i == 1)), ears=(0.0, 0.6 * sway), tilt=-8 + 1.2 * sway)
+        sit_cat(svg, (22.0 + sway * 2.0, 95.0 - abs(sway) * 1.5 + 1.0 * (i == 1)), ears=(0.0, 0.6 * sway), tilt=-8 + 1.2 * sway, tucked_paw=i in (1, 3))
     elif i < 7:
         sit_cat(svg, eyes=["half", "closed", "half"][i - 4], tilt=-6.5)
     elif i == 7:

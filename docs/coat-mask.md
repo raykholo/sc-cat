@@ -174,3 +174,18 @@ all counts unchanged. No shader or colour atlas changes are needed.
 The review sheet `media/review/tail-paw-sit-53.png` pairs before/after rows
 at lean, default, and maximum, with default, tabby, calico, tuxedo, Persian,
 and Scottish Fold in columns.
+
+Round 4 extends the explicit tucked-paw ownership to sit sway cells 45 and
+47. Round 3 only enabled it for flick cells 53/54; the automatic sliver
+rule still misses the larger exposed paw in the sway. This clears lean
+sit 47, including the Fold ratchet. Sit 45 still has a piece after the
+ownership change, so its ratchet stays. The tail root keeps its body join.
+Default and tuxedo sit/groom rows fall from 17 to 16; Persian stays at 1.
+No measured coat gains a row. The per-row measurements are in
+`media/review/tail-paw-round-4-{before,after}.json`. All 15 groom rows remain:
+67 at 0/1, 69 at 1, 70 at 0.6, 71 at 0/0.6/1, 72 at 0/1, 73 at 0/1,
+74 at 0/0.6/1, and 75 at 1. Persian retains only groom 75 at 1.
+The before/after sheets `media/review/tail-paw-sit-45.png` and
+`media/review/tail-paw-sit-47.png` show lean, default, and maximum pairs
+for default, tabby, calico, tuxedo, Persian, and Fold. The build and full
+pytest run pass without refreshing any golden; the house goldens match.

@@ -93,7 +93,6 @@ def warp_pieces(name, poses, amounts, frames=None):
 # Only these may remain, and none may be added.
 KNOWN_WARP_PIECES = {
     ('sit', 45, 0.0),
-    ('sit', 47, 0.0),
     ('groom', 67, 0.0),
     ('groom', 67, 1.0),
     ('groom', 69, 1.0),
