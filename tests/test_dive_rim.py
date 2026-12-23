@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The dive, the tail, and the peek are cut by the hole's front rim, as the host draws them: a box one frame late.
+"""The dive, the tail, and the peek are cut by the hole's front rim, as the host draws them: in a box from before.
 
 Runs the shader's own functions over made-up plates (tests/hole_mirror.py).  Standard library only.
 """
@@ -98,9 +98,19 @@ def test_peek():
             assert all(y + .5 <= front + 3 for _, y in seen[0]), f"peek, frame {number}: it hangs over the plate"
 
 
-def test_the_overlay_uses_the_late_box():
-    source = (FOLDER / "pointer-cat.wgsl").read_text()
-    assert "uv = hole_uv(d,uv);" in source and "hole_visible(ac,d,box.xy+uv*box.zw)" in source
+def test_a_late_box_changes_nothing():
+    """The app draws in a box it read back some frames ago, how many varies: at most a picture of the dive.
+    Every point of the cat must look the same in that box as in this frame's."""
+    for size in (0.66, 1.0):
+        shader = mirror.Shader(mirror.plate(40.0), size, FOLDER)
+        act = shader.visit(True)
+        for number in range(1, 18):
+            looks = [shader.frame(act, 3, number, late) for late in (True, False)]
+            for y in range(0, mirror.VIEW[1], 3):
+                for x in range(0, mirror.VIEW[0], 3):
+                    a, b = (look(x + .5, y + .5) for look in looks)
+                    drawn = [seen[:3] if seen and mirror.ink(*seen[:3]) >= 128 else None for seen in (a, b)]
+                    assert drawn[0] == drawn[1], f"size {size}, frame {number}: a late box changes the cat at {x}, {y}"
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 Python, so there's no second copy of the rules to keep up to date.  Standard library only.
 
 A made-up plate with a round hole stands in for the part, and the frames are drawn as the host does it: the sprite is
-drawn in the box of the frame before (see `draw_box` in src/cat-act.wgsl).
+drawn in a box from up to one picture of the dive before (see `hole_box` in src/cat-hole.wgsl).
 
     python3 tests/hole_mirror.py out.png [folder with the .wgsl sources]     draws the late frames of the dive
 """
@@ -107,10 +107,10 @@ def to_python(source, name):
 class Shader:
     """The hole's functions over one depth picture, at one cat size."""
     FUNCTIONS = ("dep", "hole_test", "hole_plane", "hole_measure", "hole_centre_pt", "hole_run", "hole_start", "hole_draw",
-                 "dep_f", "hole_visible", "hole_uv")
+                 "dep_f", "hole_visible", "hole_box")
 
     def __init__(self, picture, size=0.66, folder=ROOT / "src"):
-        self.picture, self.before = picture, None
+        self.picture = picture
         hole = (Path(folder) / "cat-hole.wgsl").read_text()
         act = (Path(folder) / "cat-act.wgsl").read_text()
         width, height = len(picture[0]), len(picture)
@@ -129,7 +129,7 @@ class Shader:
             "textureLoad": lambda t, at, level: Vec([picture[at[1]][at[0]] / 255]),
             "sc": SimpleNamespace(edge_count=0), "depth_ok": lambda: True, "act_zero": zero, "act_at": act_at,
             "act_pos": lambda ac: Vec(ac.p[:2]), "cat_k": lambda: size, "ride_scale": lambda: size / 0.66,
-            "act_load": lambda before: self.before, "A_HOLE": 3.0, "CELL_PT": Vec([170.0, 110.0]), "GROUND": 104.0,
+            "A_HOLE": 3.0, "CELL_PT": Vec([170.0, 110.0]), "GROUND": 104.0,
             "gait": lambda *a: 0.0, "snap": lambda x, *a: x, "WALK": None, "WALK_STRIDE": 0.0,
             "Draw": lambda *a: SimpleNamespace(**dict(zip(("cell", "aw", "ac", "rot", "stretch", "fx", "fy", "kk", "show", "occl", "pp", "fade"), a))),
         }
@@ -143,7 +143,9 @@ class Shader:
         for name in self.FUNCTIONS:
             if f"fn {name}(" in hole:
                 exec(to_python(hole, name), env)
-        env.setdefault("hole_uv", lambda d, uv: uv)   # the shader before the late box was taken into account
+        overlay = (Path(folder) / "pointer-cat.wgsl").read_text()
+        for line in ("let at = px.position/sc.scale;", "uv = (at-box.xy)/box.zw;", "hole_visible(ac,d,at)", "box = hole_box(ac,d);"):
+            assert line in overlay, f"overlay or place changed: {line!r} is gone; update this mirror"
 
     def visit(self, from_left):
         """The act of a visit to the plate's hole, as the scan and `hole_start` begin it."""
@@ -170,20 +172,18 @@ class Shader:
         before = at(number - 1) if late and number else now
         draw, box_of = self.env["hole_draw"], self.env["draw_box"]
         d = draw(now)
-        shown, box = box_of(draw(before)), box_of(d)
+        shown, box = self.env["hole_box"](before, draw(before)), box_of(d)
 
         def look(x, y):
-            uv = Vec([(x - shown.x) / shown.z, (y - shown.y) / shown.w])
-            if not (0 <= uv.x <= 1 and 0 <= uv.y <= 1):
+            if not (shown.x <= x <= shown.x + shown.z and shown.y <= y <= shown.y + shown.w):
                 return None
-            self.before = before
-            uv = self.env["hole_uv"](d, uv)
+            uv = Vec([(x - box.x) / box.z, (y - box.y) / box.w])
             if not (0 <= uv.x <= 1 and 0 <= uv.y <= 1):
                 return None
             q = (uv.x if d.fx > 0 else 1 - uv.x, uv.y)
 
             def hide():
-                share, shade = self.env["hole_visible"](now, d, box.xy + uv * box.zw)
+                share, shade = self.env["hole_visible"](now, d, Vec([x, y]))
                 return share, shade
             return int(d.cell), q[0] * CELL_W, q[1] * CELL_H, hide
         return look
