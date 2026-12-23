@@ -103,6 +103,25 @@ const plate = (() => {
   }
   return { width, height, data };
 })();
+// The bolted flange sample as the app first shows it, at a slant from the front right: a bore through a hub whose rim is
+// the only room beside it, and six small holes around it.
+const flange = (() => {
+  const width = 350, height = 217, data = new Uint8Array(width * height), far = new Float32Array(width * height);
+  const sin = Math.sin(.61548), cos = Math.cos(.61548), mx = 834, my = 512 - 34, R = 285, hub = 125, bore = 68, bolt = 26, ring = 200, low = 50, high = 145;
+  const solid = (x, y, z) => {
+    const r = Math.hypot(x, y); if (z < 0 || z > high || r > R || r < bore) return false;
+    if (z > low) return r < hub;
+    for (let i = 0; i < 6; i++) if (Math.hypot(x - ring * Math.cos(i * Math.PI / 3 + .3), y - ring * Math.sin(i * Math.PI / 3 + .3)) < bolt) return false;
+    return true;
+  };
+  let near_ = Infinity, last = 0;
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    const u = i * 4 + 2 - mx, v = my - (j * 4 + 2);
+    for (let t = -500; t < 500; t += 1) if (solid(u, -v * -sin + t * cos, v * cos - t * sin + low)) { far[j * width + i] = t + 1000; near_ = Math.min(near_, t); last = Math.max(last, t); break; }
+  }
+  for (let k = 0; k < far.length; k++) if (far[k]) data[k] = 1 + Math.round((far[k] - 1000 - near_) / (last - near_) * 254);
+  return { width, height, data };
+})();
 for (const energy of [1, 2, 3]) {
   const e = ENERGY[energy], small = o => ({ view: SMALL, edges: DEFAULT, energy, ...o });
   SCENES.push(scene(`${e}: to the left end over the toolbar`, small({ seconds: 45, pointer: near(168, 640), expect: all(by('on the toolbar', 25, ACROSS), by('in the left half', 30, (f, x) => x < 700), ...(energy < 3 ? [by('at the left end', 45, (f, x) => x < 260)] : [])) })));
@@ -110,5 +129,6 @@ for (const energy of [1, 2, 3]) {
   SCENES.push(scene(`${e}: pointer rests over the toolbar`, small({ seconds: 60, pointer: near(700, 600), expect: r => energy === 1 && r.seen.filter((f, i) => i && ACROSS(f) && !ACROSS(r.seen[i - 1])).length > 1 ? ['hops back and forth over the toolbar'] : [] })));
   SCENES.push(scene(`${e}: up a wall`, small({ seconds: 60, pointer: near(700, 400), expect: by('on a wall', 45, LEAP_UP) })));
   SCENES.push(scene(`${e}: a full window, sixteen surfaces`, small({ edges: FULL, seconds: 80, pointer: t => near(t < 45 ? 168 : 1000, 640)(t), expect: all(by('in the left half', 40, (f, x) => x < 700), by('on a wall', 80, LEAP_UP)) })));
+  SCENES.push(scene(`${e}: into a hole of the bolted flange`, small({ depth: flange, mayHide: true, seconds: 240, pointer: near(300, 640), expect: by('in the hole', 200, IN_HOLE) })));
   SCENES.push(scene(`${e}: into a hole of the part`, small({ depth: plate, mayHide: true, seconds: 90, pointer: near(1100, 640), expect: all(by('in the hole', 75, IN_HOLE), by('back on the floor', 90, (f, x) => f.time > 20 && f.act === 0 && f.mode === 2)) })));
 }
