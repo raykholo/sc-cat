@@ -89,18 +89,10 @@ fn hole_scan(t: vec2<u32>) -> vec4<f32> {
 // it.  Units whose holes lie close together hold the same hole: among those the best score counts.
 fn hole_pick(pick: f32) -> vec4<f32> {
     var best = vec4<f32>(0.); var most = 0.;
-    for (var n = 0; n < HOLE_UNITS*4; n++) {
-        let x = n%4*4; let y = 1+n/4;
-        var u = array<vec4<f32>,4>(textureLoad(sc_state_prev,vec2<i32>(x,y),0),textureLoad(sc_state_prev,vec2<i32>(x+1,y),0),
-            textureLoad(sc_state_prev,vec2<i32>(x+2,y),0),textureLoad(sc_state_prev,vec2<i32>(x+3,y),0));
-        let at = floor(vec4<f32>(u[0].x,u[1].x,u[2].x,u[3].x)/24.)*7.31+floor(vec4<f32>(u[0].y,u[1].y,u[2].y,u[3].y)/24.)*3.17;
-        let w = vec4<f32>(u[0].w,u[1].w,u[2].w,u[3].w);
-        let luck = floor(fract(sin(at+pick*91.7)*4375.85)*32.)+1.+w*.001;
-        let score = select(vec4<f32>(0.),luck,w > vec4<f32>(0.));
-        if (score.x > most) { most = score.x; best = u[0]; }
-        if (score.y > most) { most = score.y; best = u[1]; }
-        if (score.z > most) { most = score.z; best = u[2]; }
-        if (score.w > most) { most = score.w; best = u[3]; }
+    for (var n = 0; n < HOLE_UNITS*HOLE_UNITS; n++) {
+        let p = textureLoad(sc_state_prev,vec2<i32>(n%HOLE_UNITS,1+n/HOLE_UNITS),0);
+        let luck = floor(fract(sin(dot(floor(p.xy/24.),vec2<f32>(7.31,3.17))+pick*91.7)*4375.85)*32.)+1.+p.w*.001;
+        if (p.w > 0. && luck > most) { most = luck; best = p; }
     }
     return best;
 }
