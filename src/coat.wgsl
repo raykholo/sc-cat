@@ -90,7 +90,7 @@ fn art_region(r: vec4f, tex: vec2f) -> u32 {
     let m = mask_at(r,tex);
     if m.x > 0 { return m.y&3u; }
     // An outline texel carries its own stroke's region (G bit 2, region in bits 3-4).
-    if (m.y&4u) != 0 { return m.y>>3u&3u; }
+    if (m.y&4u) != 0 { return (m.y>>3u)&3u; }
     var reg = 4u; var best = 17.;
     for (var j = -4; j <= 4; j++) {
         for (var i = -4; i <= 4; i++) {

@@ -4,9 +4,11 @@
 //   - calm mostly sits, playful walks
 //   - the host accepts every frame (one click target, finite boxes)
 //
-//   node walk.mjs [folder with the .wgsl sources] [--measure]
+//   node walk.mjs [folder with the .wgsl sources] [--measure] [--packed=pointer-cat.wgsl] [--record=file]
 //   --measure prints the numbers and never fails (for comparing two versions of the shader).
-import { readFileSync } from 'node:fs';
+//   --packed plays the shader of the package (scripts/wgsl-minify.py) in place of the sources.
+//   --record writes what every frame drew, as numbers: two runs that did the same give the same file.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
@@ -19,6 +21,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const measure = process.argv.includes('--measure');
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
+const packed = process.argv.find(a => a.startsWith('--packed='))?.slice(9);
+const record = process.argv.find(a => a.startsWith('--record='))?.slice(9);
 const src = resolve(args[0] ?? resolve(here, '../../src'));
 const layout = readFileSync(resolve(process.env.ATLAS_LAYOUT ?? '.lane/atlas-layout.wgsl'), 'utf8');
 
@@ -52,10 +56,10 @@ fn sc_atlas_sample(cell: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
     let colour = textureSampleLevel(sc_atlas, sc_clamp, pixel / vec2<f32>(textureDimensions(sc_atlas)), 0.0);
     return vec4<f32>(colour.rgb * colour.a, colour.a);
 }
-fn coat_sample(r: vec4<f32>, tex: vec2<f32>) -> vec4<f32> { return sc_atlas_sample(r, tex); }
+${packed ? 'fn sc_mask_load(cell: vec4<f32>, uv: vec2<f32>) -> vec4<u32> { return vec4<u32>(0u); }' : 'fn coat_sample(r: vec4<f32>, tex: vec2<f32>) -> vec4<f32> { return sc_atlas_sample(r, tex); }'}
 `;
 const FILES = ['cat-space', 'cat-act', 'cat-ride', 'cat-hole', 'cat-climb', 'cat-idle', 'cat-tree', 'cat-yarn', 'pointer-cat'];
-const cat = `var<private> sc_loop_budget: u32 = ${BUDGET}u;\n` + withBudget(layout + FILES.map(f => readFileSync(resolve(src, `${f}.wgsl`), 'utf8')).join('\n'));
+const cat = `var<private> sc_loop_budget: u32 = ${BUDGET}u;\n` + withBudget(packed ? readFileSync(packed, 'utf8') : layout + FILES.map(f => readFileSync(resolve(src, `${f}.wgsl`), 'utf8')).join('\n'));
 const STATE = `${PRELUDE}${cat}
 @group(1) @binding(0) var sc_next: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var<storage, read_write> spent: atomic<u32>;
@@ -67,7 +71,7 @@ fn step_state(@builtin(global_invocation_id) id: vec3<u32>) {
 // Per frame: the four sprites, three state texels, plus the extent of the drawn cat. \`bad\` counts opaque
 // samples outside the view or more than SLACK points inside a listed rectangle.
 const PLACE = `${PRELUDE}${cat}
-const N = vec2<u32>(85u, 55u);
+const SC_GRID = vec2<u32>(85u, 55u);
 const SLACK = 3.0;
 struct Extent { lo_x: atomic<i32>, lo_y: atomic<i32>, hi_x: atomic<i32>, hi_y: atomic<i32>, solid: atomic<u32>, out: atomic<u32>, over: atomic<u32>, kinds: atomic<u32>, }
 struct Frame { sprites: array<ScSprite, 4>, visit: vec4<f32>, act: vec4<f32>, goal: vec4<f32>, }
@@ -86,7 +90,7 @@ fn read_place() {
 fn read_cat(@builtin(global_invocation_id) id: vec3<u32>) {
     let s = frame.sprites[0];
     if s.show == 0u { return; }
-    let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(N);
+    let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(SC_GRID);
     let p = s.rect.xy + uv * s.rect.zw;
     if overlay(ScSpritePixel(uv, p * sc.scale, 0u)).a < 0.4 { return; }
     let q = vec2<i32>(round(p * 16.0));
@@ -214,9 +218,11 @@ const AGENT = new Set([6, 7]);
 const LEAPS = new Set([2, 8, 9, 11, 13]); // the climb's phases in the air
 const failures = [];
 const rows = [];
+const drawn = [];
 for (const scene of SCENES) {
   if (only && !scene.name.includes(only)) continue;
   const seen = await play(scene.frames, scene.depth);
+  if (record) for (const f of seen) drawn.push(JSON.stringify([scene.name, f.frame, f.sprites, f.mode, f.act, f.phase, f.goal, f.solid, f.out, f.over, f.kinds, f.spent, f.body]));
   const problem = (f, what) => ({ scene: scene.name, frame: f.frame, at: f.time.toFixed(2), what, mode: f.mode, act: `${f.act}/${f.phase}`, pointer: f.pointer.map(Math.round), body: f.body.map(Math.round) });
   const found = [];
   let hiddenSince = null;
@@ -272,6 +278,7 @@ for (const scene of SCENES) {
   if (found.length) failures.push(...found.slice(0, 4));
 }
 console.table(rows);
+if (record) writeFileSync(record, `${drawn.join('\n')}\n`);
 if (failures.length) { console.log(`${failures.length} problems (first 4 of each scene):`); for (const f of failures.slice(0, 60)) console.log(JSON.stringify(f)); }
 device.destroy();
 process.exit(failures.length && !measure ? 1 : 0);
