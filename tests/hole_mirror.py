@@ -193,7 +193,7 @@ class Shader:
 def plate(radius=26.0, deep=None, ends=None, below=None):
     """The depth picture of a plate seen from above at a slant, with a round hole: through it, or `deep` points deep.
     Its range is that of the bolted flange sample: about 2.17 points a level.
-    It can end `ends` points below the hole's middle on the screen, with nothing there or a part of depth `below`."""
+    It can end `ends` points below the hole's middle on the screen. Below that is nothing, or a part of depth `below`."""
     sin, cos = math.sin(SLANT), math.cos(SLANT)
     rows = []
     for j in range(VIEW[1] // 4):
