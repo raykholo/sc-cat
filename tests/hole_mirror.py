@@ -144,7 +144,8 @@ class Shader:
             if f"fn {name}(" in hole:
                 exec(to_python(hole, name), env)
         overlay = (Path(folder) / "pointer-cat.wgsl").read_text()
-        for line in ("let at = px.position/sc.scale;", "uv = (at-box.xy)/box.zw;", "hole_visible(ac,d,at)", "box = hole_box(ac,d);"):
+        for line in ("let at = px.position/sc.scale;", "uv = (at-box.xy)/box.zw;", "hole_visible(ac,d,at)", "box = hole_box(ac,d);",
+                     "if (!d.show) { return vec4f(0.); }"):
             assert line in overlay, f"overlay or place changed: {line!r} is gone; update this mirror"
 
     def visit(self, from_left):
