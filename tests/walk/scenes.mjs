@@ -136,10 +136,11 @@ for (const energy of [1, 2, 3]) {
 // The three habits (src/cat-idle.wgsl): acts 8 (after a save), 9 (while the app works), and 10 (the pat).
 const SAVED = 8, WORK = 9, PAT = 10, TOOL = 2, PRESS = 1;
 const starts = (seen, act) => seen.filter((f, i) => f.act === act && seen[i - 1]?.act !== act).map(f => f.time);
-// The habit starts at these times, each within a second, and at no other.
+// The habit starts at these times, each within a second, and at no other. A tenth of a second early is fine: the state
+// keeps seconds as half floats, so two seconds counted frame by frame are over up to 0.07 s too soon.
 const begins = (act, ...times) => ({ seen }) => {
   const at = starts(seen, act);
-  return at.length === times.length && at.every((t, i) => t >= times[i] - .05 && t <= times[i] + 1) ? [] : [`habit ${act} starts at [${at.map(t => t.toFixed(1))}], expected [${times}]`];
+  return at.length === times.length && at.every((t, i) => t >= times[i] - .1 && t <= times[i] + 1) ? [] : [`habit ${act} starts at [${at.map(t => t.toFixed(1))}], expected [${times}]`];
 };
 const over = (act, time) => ({ seen }) => (seen.some(f => f.time > time && f.act === act) ? [`habit ${act} still runs after ${time} s`] : []);
 const during = (act, phase, time) => ({ seen }) => {
@@ -158,7 +159,7 @@ habit('after a save, playful', { energy: 1, pointer: rest(-1, -1), values: ANSWE
 // (A save every 12 s. Later on a calm cat may be napping or grooming for one of them, so the second stretch has a range.)
 habit('many saves, one stretch in three minutes', { values: ANSWERS, seconds: 300, unsaved: t => between(3, 10)(t) || (t > 12 && t % 12 < 8), expect: ({ seen }) => {
   const at = starts(seen, SAVED);
-  return at.length === 2 && at[0] >= 9.95 && at[0] <= 11 && at[1] - at[0] >= 180 ? [] : [`stretches at [${at.map(t => t.toFixed(1))}], expected 10 and one more, 180 s later or more`];
+  return at.length === 2 && at[0] >= 9.95 && at[0] <= 11 && at[1] - at[0] >= 180 ? [] : [`stretches at [${at.map(t => t.toFixed(1))}], expected 10 and one more at least 180 s later`];
 } });
 const REMINDED = [...DEFAULT, [4, [330, -26, 24, 20]]];
 habit('the Save button leaves with its reminder', { values: ANSWERS, edges: t => (t < 10.2 ? REMINDED : DEFAULT), unsaved: between(3, 10), expect: all(begins(SAVED, 10), during(SAVED, 0, 15), over(SAVED, 16.5)) });
