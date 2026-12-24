@@ -152,7 +152,8 @@ const habit = (name, o) => SCENES.push(scene(`habit: ${name}`, { view: SMALL, ed
 const ANSWERS = { 14: 1 };   // "stretch after a save" is on
 
 habit('after a save', { values: ANSWERS, unsaved: between(3, 10), expect: all(begins(SAVED, 10), during(SAVED, 0, 12), over(SAVED, 16.5)) });
-habit('after a save, playful', { energy: 1, pointer: rest(-1, -1), values: ANSWERS, unsaved: between(3, 10), expect: begins(SAVED, 10) });
+// (Saved early: after six seconds a playful cat may be grooming, and answers when it's done.)
+habit('after a save, playful', { energy: 1, pointer: rest(-1, -1), values: ANSWERS, unsaved: between(2, 5), expect: begins(SAVED, 5) });
 habit('many saves, one stretch in three minutes', { values: ANSWERS, seconds: 240, unsaved: t => between(3, 10)(t) || between(60, 70)(t) || between(100, 150)(t) || between(160, 215)(t), expect: begins(SAVED, 10, 215) });
 habit('a save with the stretch turned off', { unsaved: between(3, 10), expect: begins(SAVED) });
 habit('the part turns during the stretch', { values: { ...ANSWERS, 12: t => (between(11, 12)(t) ? .6 : 0) }, unsaved: between(3, 10), expect: all(begins(SAVED, 10), during(SAVED, 1, 11.2), over(SAVED, 11.8)) });
