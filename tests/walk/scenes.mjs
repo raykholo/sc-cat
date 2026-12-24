@@ -80,3 +80,55 @@ SCENES.push(scene('calm: turned down from playful', { energy: t => (t < 25 ? 1 :
 SCENES.push(scene('calm: turned down on a panel', { energy: t => (t < 30 ? 1 : 0), edges: PANELS, seconds: 130, pointer: tour([[[800, 500], [1440, 550], 1, 90]]) }));
 SCENES.push(scene('playful: double size', { energy: 1, size: 1.32, seconds: 60, edges: PANELS, pointer: t => [800 + 780 * Math.sin(t * .5), 500 + 450 * Math.cos(t * .31)] }));
 SCENES.push(scene('zoomies: 2x display at 60 frames', { energy: 2, scale: 2, fps: 60, seconds: 40, edges: PANELS, pointer: t => [800 + 780 * Math.sin(t * .5), 500 + 450 * Math.cos(t * .31)] }));
+
+// What a visitor sees at 1400 x 900: the cat gets everywhere, each place within a set time. These once passed while
+// the app's cat stood still for good: the host's work limit (budget.mjs) was not part of the test.
+const SMALL = [1400, 866];
+const DEFAULT = [[1, [0, 809, 1400, 1]], [1, [509, 771, 382, 40]], [3, [1252.64, 128, 143.36, 143.36]], [0, [7, 815, 1386, 44]], [1, [263, 817, 1068, 40]], [0, [7, 131, 250, 140]]];
+const FULL = [...DEFAULT, [0, [1143, 316, 250, 494]], [1, [8, 8, 80, 110]], [1, [96, 8, 1296, 110]], [4, [330, -26, 24, 20]], [2, [500, 120, 220, 180]], [2, [724, 160, 200, 160]], [0, [264, 131, 200, 60]], [1, [300, 200, 90, 30]], [1, [980, 200, 90, 30]], [1, [980, 240, 90, 30]]];
+const near = (x, y) => t => [x + 18 * Math.sin(t * 4), y + 8 * Math.cos(t * 3)];
+const by = (what, secs, test) => ({ seen, middle }) => {
+  const at = seen.findIndex((f, i) => test(f, middle[i]));
+  return at < 0 || seen[at].time > secs ? [`${what}: ${at < 0 ? 'never' : `only after ${seen[at].time.toFixed(0)} s`}, expected within ${secs} s`] : [];
+};
+// (Left alone, chaos soon runs about on its own, so only calmer cats must wait beside the pointer.)
+const all = (...tests) => r => tests.flatMap(test => test(r));
+const LEAP_UP = f => f.act === 1 && f.phase === 1, ACROSS = f => f.act === 1 && f.phase === 12, IN_HOLE = f => f.act === 3 && f.phase === 5;
+// A plate seen from above at a slant with a pocket in it, as the host's depth picture shows it (a value per 4 x 4 points).
+const plate = (() => {
+  const width = 350, height = 217, data = new Uint8Array(width * height), cx = 165, cy = 95, hx = 14, hy = 11;
+  for (let y = 45; y < 150; y++) for (let x = 70; x < 270; x++) {
+    const inside = ((x - cx) / hx) ** 2 + ((y - cy) / hy) ** 2 < 1;
+    data[y * width + x] = Math.round(150 - .25 * (y - cy) + (inside ? 14 + 1.4 * (y - cy + hy) : 0));
+  }
+  return { width, height, data };
+})();
+// The bolted flange sample as the app first shows it, at a slant from the front right: a bore through a hub whose rim is
+// the only room beside it, and six small holes around it.
+const flange = (() => {
+  const width = 350, height = 217, data = new Uint8Array(width * height), far = new Float32Array(width * height);
+  const sin = Math.sin(.61548), cos = Math.cos(.61548), mx = 834, my = 512 - 34, R = 285, hub = 125, bore = 68, bolt = 26, ring = 200, low = 50, high = 145;
+  const solid = (x, y, z) => {
+    const r = Math.hypot(x, y); if (z < 0 || z > high || r > R || r < bore) return false;
+    if (z > low) return r < hub;
+    for (let i = 0; i < 6; i++) if (Math.hypot(x - ring * Math.cos(i * Math.PI / 3 + .3), y - ring * Math.sin(i * Math.PI / 3 + .3)) < bolt) return false;
+    return true;
+  };
+  let near_ = Infinity, last = 0;
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    const u = i * 4 + 2 - mx, v = my - (j * 4 + 2);
+    for (let t = -500; t < 500; t += 1) if (solid(u, -v * -sin + t * cos, v * cos - t * sin + low)) { far[j * width + i] = t + 1000; near_ = Math.min(near_, t); last = Math.max(last, t); break; }
+  }
+  for (let k = 0; k < far.length; k++) if (far[k]) data[k] = 1 + Math.round((far[k] - 1000 - near_) / (last - near_) * 254);
+  return { width, height, data };
+})();
+for (const energy of [1, 2, 3]) {
+  const e = ENERGY[energy], small = o => ({ view: SMALL, edges: DEFAULT, energy, ...o });
+  SCENES.push(scene(`${e}: to the left end over the toolbar`, small({ seconds: 45, pointer: near(168, 640), expect: all(by('on the toolbar', 25, ACROSS), by('in the left half', 30, (f, x) => x < 700), ...(energy < 3 ? [by('at the left end', 45, (f, x) => x < 260)] : [])) })));
+  SCENES.push(scene(`${e}: and back to the right`, small({ seconds: 80, pointer: t => near(t < 40 ? 168 : 1250, 640)(t), expect: by('right of the toolbar again', 75, (f, x) => f.time > 40 && x > 1000) })));
+  SCENES.push(scene(`${e}: pointer rests over the toolbar`, small({ seconds: 60, pointer: near(700, 600), expect: r => energy === 1 && r.seen.filter((f, i) => i && ACROSS(f) && !ACROSS(r.seen[i - 1])).length > 1 ? ['hops back and forth over the toolbar'] : [] })));
+  SCENES.push(scene(`${e}: up a wall`, small({ seconds: 60, pointer: near(700, 400), expect: by('on a wall', 45, LEAP_UP) })));
+  SCENES.push(scene(`${e}: a full window, sixteen surfaces`, small({ edges: FULL, seconds: 80, pointer: t => near(t < 45 ? 168 : 1000, 640)(t), expect: all(by('in the left half', 40, (f, x) => x < 700), by('on a wall', 80, LEAP_UP)) })));
+  SCENES.push(scene(`${e}: into a hole of the bolted flange`, small({ depth: flange, mayHide: true, seconds: 240, pointer: near(300, 640), expect: by('in the hole', 200, IN_HOLE) })));
+  SCENES.push(scene(`${e}: into a hole of the part`, small({ depth: plate, mayHide: true, seconds: 90, pointer: near(1100, 640), expect: all(by('in the hole', 75, IN_HOLE), by('back on the floor', 90, (f, x) => f.time > 20 && f.act === 0 && f.mode === 2)) })));
+}

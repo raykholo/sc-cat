@@ -11,6 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { create, globals } from 'webgpu';
+import { withBudget, BUDGET } from './budget.mjs';
 import { SCENES } from './scenes.mjs';
 
 Object.assign(globalThis, globals);
@@ -54,12 +55,14 @@ fn sc_atlas_sample(cell: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
 fn coat_sample(r: vec4<f32>, tex: vec2<f32>) -> vec4<f32> { return sc_atlas_sample(r, tex); }
 `;
 const FILES = ['cat-space', 'cat-act', 'cat-ride', 'cat-hole', 'cat-climb', 'cat-idle', 'cat-tree', 'cat-yarn', 'pointer-cat'];
-const cat = layout + FILES.map(f => readFileSync(resolve(src, `${f}.wgsl`), 'utf8')).join('\n');
+const cat = `var<private> sc_loop_budget: u32 = ${BUDGET}u;\n` + withBudget(layout + FILES.map(f => readFileSync(resolve(src, `${f}.wgsl`), 'utf8')).join('\n'));
 const STATE = `${PRELUDE}${cat}
 @group(1) @binding(0) var sc_next: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(1) var<storage, read_write> spent: atomic<u32>;
 @compute @workgroup_size(16, 6)
 fn step_state(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(sc_next, vec2<i32>(id.xy), state(ScStatePixel(id.xy, (vec2<f32>(id.xy) + 0.5) / sc.state_size)));
+    atomicMax(&spent, ${BUDGET}u - sc_loop_budget);
 }`;
 // Per frame: the four sprites, three state texels, plus the extent of the drawn cat. \`bad\` counts opaque
 // samples outside the view or more than SLACK points inside a listed rectangle.
@@ -100,6 +103,7 @@ fn read_cat(@builtin(global_invocation_id) id: vec3<u32>) {
 }`;
 const FRAME_BYTES = 4 * 32 + 48;
 const EXTENT_BYTES = 32;
+const SPENT_BYTES = 4;
 
 // Kept for the whole run: the device dies with it.
 globalThis.gpuInstance = create([]);
@@ -125,7 +129,7 @@ const group0 = device.createBindGroupLayout({ entries: [
   { binding: 0, visibility: C, buffer: { hasDynamicOffset: true, minBindingSize: 592 } }, { binding: 1, visibility: C, sampler: {} },
   ...[7, 8, 10, 11].map(binding => ({ binding, visibility: C, texture: {} })),
 ] });
-const stateOut = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, storageTexture: { format: 'rgba16float' } }] });
+const stateOut = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, storageTexture: { format: 'rgba16float' } }, { binding: 1, visibility: C, buffer: { type: 'storage' } }] });
 const placeOut = device.createBindGroupLayout({ entries: [0, 1].map(binding => ({ binding, visibility: C, buffer: { type: 'storage' } })) });
 const [stateModule, placeModule] = [await module('state', STATE), await module('place', PLACE)];
 const pipe = (m, entryPoint, out) => device.createComputePipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [group0, out] }), compute: { module: m, entryPoint } });
@@ -134,7 +138,13 @@ const stepPipe = pipe(stateModule, 'step_state', stateOut), placePipe = pipe(pla
 const png = PNG.sync.read(readFileSync(resolve(src, 'cat-atlas.png')));
 const atlas = device.createTexture({ size: [png.width, png.height], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
 device.queue.writeTexture({ texture: atlas }, png.data, { bytesPerRow: png.width * 4 }, [png.width, png.height]);
-const depth = device.createTexture({ size: [1, 1], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+// The part's coarse depth picture, or the single empty texel the host gives when there is none.
+const depthOf = picture => {
+  const { width = 1, height = 1, data = new Uint8Array(1) } = picture ?? {};
+  const texture = device.createTexture({ size: [width, height], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  device.queue.writeTexture({ texture }, data, { bytesPerRow: width }, [width, height]);
+  return texture;
+};
 const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 
 const STRIDE = 768;
@@ -151,7 +161,8 @@ const uniform = f => {
 };
 
 // Plays the frames and returns what each one drew.
-const play = async frames => {
+const play = async (frames, picture) => {
+  const depth = depthOf(picture);
   const grids = [0, 1].map(() => device.createTexture({ size: [16, 18], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING }));
   const out = [];
   const CHUNK = 300;
@@ -162,7 +173,8 @@ const play = async frames => {
     part.forEach((f, i) => device.queue.writeBuffer(uniforms, i * STRIDE, uniform(f)));
     const frameBuffer = device.createBuffer({ size: FRAME_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     const extentBuffer = device.createBuffer({ size: EXTENT_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-    const row = FRAME_BYTES + EXTENT_BYTES;
+    const spentBuffer = device.createBuffer({ size: SPENT_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    const row = FRAME_BYTES + EXTENT_BYTES + SPENT_BYTES;
     const read = device.createBuffer({ size: row * part.length, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const bind = (now, prev) => device.createBindGroup({ layout: group0, entries: [
       { binding: 0, resource: { buffer: uniforms, size: 592 } }, { binding: 1, resource: sampler },
@@ -171,28 +183,30 @@ const play = async frames => {
     ] });
     // While a grid is written it can't be read, so the step reads the previous one for both names.
     const step = [0, 1].map(prev => bind(prev, prev)), show = [0, 1].map(now => bind(now, 1 - now));
-    const writes = [0, 1].map(now => device.createBindGroup({ layout: stateOut, entries: [{ binding: 0, resource: grids[now].createView() }] }));
+    const writes = [0, 1].map(now => device.createBindGroup({ layout: stateOut, entries: [{ binding: 0, resource: grids[now].createView() }, { binding: 1, resource: { buffer: spentBuffer } }] }));
     const results = device.createBindGroup({ layout: placeOut, entries: [{ binding: 0, resource: { buffer: frameBuffer } }, { binding: 1, resource: { buffer: extentBuffer } }] });
     const encoder = device.createCommandEncoder();
     part.forEach((_, i) => {
       const now = 1 - last, run = (p, g0, g1, w = 1, h = 1) => {
         const pass = encoder.beginComputePass(); pass.setPipeline(p); pass.setBindGroup(0, g0, [i * STRIDE]); pass.setBindGroup(1, g1); pass.dispatchWorkgroups(w, h); pass.end();
       };
+      encoder.clearBuffer(spentBuffer);
       run(stepPipe, step[last], writes[now], 1, 3); run(placePipe, show[now], results); run(catPipe, show[now], results, 5, 5);
       encoder.copyBufferToBuffer(frameBuffer, 0, read, i * row, FRAME_BYTES); encoder.copyBufferToBuffer(extentBuffer, 0, read, i * row + FRAME_BYTES, EXTENT_BYTES);
+      encoder.copyBufferToBuffer(spentBuffer, 0, read, i * row + FRAME_BYTES + EXTENT_BYTES, SPENT_BYTES);
       last = now;
     });
     device.queue.submit([encoder.finish()]);
     await read.mapAsync(GPUMapMode.READ);
     const bytes = read.getMappedRange().slice(0);
     part.forEach((f, i) => {
-      const fl = new Float32Array(bytes, i * row, FRAME_BYTES / 4), un = new Uint32Array(bytes, i * row, FRAME_BYTES / 4), ex = new Int32Array(bytes, i * row + FRAME_BYTES, 8);
+      const fl = new Float32Array(bytes, i * row, FRAME_BYTES / 4), un = new Uint32Array(bytes, i * row, FRAME_BYTES / 4), ex = new Int32Array(bytes, i * row + FRAME_BYTES, 9);
       const sprites = [0, 1, 2, 3].map(n => ({ rect: [...fl.subarray(n * 8, n * 8 + 4)], show: un[n * 8 + 4] !== 0, clicks: un[n * 8 + 5] !== 0 }));
-      out.push({ ...f, sprites, mode: fl[33], act: fl[36], phase: fl[37], goal: fl[41], solid: ex[4], out: ex[5], over: ex[6], kinds: ex[7], body: [ex[0] / 16, ex[1] / 16, ex[2] / 16, ex[3] / 16] });
+      out.push({ ...f, sprites, mode: fl[33], act: fl[36], phase: fl[37], goal: fl[41], solid: ex[4], out: ex[5], over: ex[6], kinds: ex[7], spent: ex[8], body: [ex[0] / 16, ex[1] / 16, ex[2] / 16, ex[3] / 16] });
     });
-    read.unmap(); for (const b of [uniforms, frameBuffer, extentBuffer, read]) b.destroy();
+    read.unmap(); for (const b of [uniforms, frameBuffer, extentBuffer, spentBuffer, read]) b.destroy();
   }
-  grids.forEach(g => g.destroy());
+  grids.forEach(g => g.destroy()); depth.destroy();
   return out;
 };
 
@@ -202,7 +216,7 @@ const failures = [];
 const rows = [];
 for (const scene of SCENES) {
   if (only && !scene.name.includes(only)) continue;
-  const seen = await play(scene.frames);
+  const seen = await play(scene.frames, scene.depth);
   const problem = (f, what) => ({ scene: scene.name, frame: f.frame, at: f.time.toFixed(2), what, mode: f.mode, act: `${f.act}/${f.phase}`, pointer: f.pointer.map(Math.round), body: f.body.map(Math.round) });
   const found = [];
   let hiddenSince = null;
@@ -222,7 +236,7 @@ for (const scene of SCENES) {
   for (let i = 1; i < seen.length; i++) {
     const d = middle[i] - middle[i - 1], f = seen[i];
     const jumped = !seen[i - 1].sprites[0].show || !f.sprites[0].show || f.act !== seen[i - 1].act || f.sprites[0].rect[2] !== seen[i - 1].sprites[0].rect[2];
-    if (jumped || AGENT.has(f.act) || f.act === 2 || f.mode === 9 || (f.act === 1 && LEAPS.has(f.phase))) { leg = null; continue; }
+    if (jumped || AGENT.has(f.act) || f.act === 2 || f.mode === 9 || (f.act === 3 && f.phase >= 9) || (f.act === 1 && LEAPS.has(f.phase))) { leg = null; continue; }
     if (Math.abs(d) > 45) { if (!f.moved && !seen[i - 1].moved) found.push(problem(f, `jumped ${d.toFixed(0)} points`)); leg = null; continue; }
     // A pause ends a leg: what it does next is a new one.
     if (Math.abs(d) < .05) { still++; if (leg && f.time - leg.to > .3) leg = null; continue; }
@@ -235,7 +249,7 @@ for (const scene of SCENES) {
   const second = Math.round(1 / (seen[1].time - seen[0].time));
   for (let i = second, from = 0; i < seen.length; i++) {
     const f = seen[i];
-    if (!f.sprites[0].show || f.act > 1 || [7, 9, 14].includes(f.mode) || f.act !== seen[i - 1].act || (f.act === 1 && LEAPS.has(f.phase)) || Math.abs(middle[i] - middle[i - 1]) > 45) from = i;
+    if (!f.sprites[0].show || f.act > 1 || [7, 9, 14].includes(f.mode) || f.act !== seen[i - 1].act || (f.act === 1 && (LEAPS.has(f.phase) || f.phase !== seen[i - 1].phase)) || Math.abs(middle[i] - middle[i - 1]) > 45) from = i;
     if (i - from >= second) speeds.push(Math.abs(middle[i] - middle[i - second]));
   }
   const trace = process.argv.find(a => a.startsWith('--trace='))?.slice(8).split('-').map(Number);
@@ -249,10 +263,12 @@ for (const scene of SCENES) {
     // Two turns close together, over less than a body's length: back and forth in place.
     if (i > 1 && b.from - a.from < 1.4 && a.dist < 60) { pacing++; found.push(problem(b.f, `turned back after ${(b.from - a.from).toFixed(2)} s and ${a.dist.toFixed(0)} points`)); }
   }
+  const spent = Math.max(...seen.map(f => f.spent));
+  if (spent > BUDGET * .8) found.push(problem(seen.find(f => f.spent === spent), `one step spends ${spent} of the host's ${BUDGET} loops and calls`));
   const last = seen.at(-1), top = speeds.length ? Math.max(...speeds) : 0;
   const sat = still / (seen.length - 1);
   if (scene.expect) for (const what of scene.expect({ seen, top, sat, middle, legs, last })) found.push(problem(last, what));
-  rows.push({ scene: scene.name, seconds: Math.round(last.time), 'top speed': +top.toFixed(0), 'still %': Math.round(sat * 100), turns: Math.max(0, legs.length - 1), pacing, 'out of view': seen.filter(f => !AGENT.has(f.act) && f.out + f.over > 0).length, problems: found.length });
+  rows.push({ scene: scene.name, spent, seconds: Math.round(last.time), 'top speed': +top.toFixed(0), 'still %': Math.round(sat * 100), turns: Math.max(0, legs.length - 1), pacing, 'out of view': seen.filter(f => !AGENT.has(f.act) && f.out + f.over > 0).length, problems: found.length });
   if (found.length) failures.push(...found.slice(0, 4));
 }
 console.table(rows);

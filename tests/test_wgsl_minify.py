@@ -116,7 +116,8 @@ class MinifierTests(unittest.TestCase):
             inverse = {v: k for k, v in renames.items()}
             restored = [(k, inverse.get(v, v) if k == 'id' else v) for k, v in m.lex(out)]
             self.assertEqual(restored, m.canonical(m.lex(source)))
-            self.assertLessEqual(len(out.encode()), 59437)
+            # The size gate's limit (scripts/shader-size.py), 4 KiB below the host's 64 KiB.
+            self.assertLessEqual(len(out.encode()), 60 * 1024)
 
     def test_reject_unterminated_comment(self):
         with self.assertRaises(ValueError):

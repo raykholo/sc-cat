@@ -100,6 +100,8 @@ Two design studies came before their cells and stay as reference. `art/hole-stud
 from a depth texture alone (`synth_depth.py` makes a test depth image, `hole.py` finds the hole, `found.py` marks it),
 the groundwork for the peer, duck, tail-up, and peek cells. `art/treat-study/` composites the treat and bowl cells on
 an app screenshot (set `CANVAS` to one) and mocks up a cat group in the ribbon. Neither runs in the build.
+`tests/hole_mirror.py` runs the shader's own hole code in Python and draws the late frames of the dive:
+`art/hole-study/dive-rim-before.png` and `dive-rim-after.png` show how the front rim cuts the cat.
 
 The SolidCat app bundles this same package, built by `build.sh` from this source, as a built-in plugin: one
 cat, the same one whether you install it in SolidCraft or open SolidCat.

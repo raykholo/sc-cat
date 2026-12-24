@@ -85,12 +85,14 @@ fn hole_scan(t: vec2<u32>) -> vec4<f32> {
     }
     return best;
 }
-// The best hole any unit holds.
-fn hole_best() -> vec4<f32> {
-    var best = vec4<f32>(0.);
+// One of the holes the units hold, a different one each time (`pick`, 0 to 1): the largest may have no room beside
+// it.  Units whose holes lie close together hold the same hole: among those the best score counts.
+fn hole_pick(pick: f32) -> vec4<f32> {
+    var best = vec4<f32>(0.); var most = 0.;
     for (var n = 0; n < HOLE_UNITS*HOLE_UNITS; n++) {
-        let q = textureLoad(sc_state_prev,vec2<i32>(n%HOLE_UNITS,1+n/HOLE_UNITS),0);
-        if (q.w > best.w) { best = q; }
+        let p = textureLoad(sc_state_prev,vec2<i32>(n%HOLE_UNITS,1+n/HOLE_UNITS),0);
+        let luck = floor(fract(sin(dot(floor(p.xy/24.),vec2<f32>(7.31,3.17))+pick*91.7)*4375.85)*32.)+1.+p.w*.001;
+        if (p.w > 0. && luck > most) { most = luck; best = p; }
     }
     return best;
 }
@@ -109,16 +111,16 @@ fn hole_plane(cx: i32, cy: i32, hx: f32, hy: f32) -> vec4<f32> {
 fn hole_measure(cx: i32, cy: i32, pl: vec4<f32>) -> vec4<f32> {
     var xl = cx; var xr = cx; var yt = cy; var yb = cy;
     for (var i = 1; i < 32; i++) {
-        if (dep(cx-i,cy)-(pl.x-pl.y*f32(i)) > HOLE_DEEP) { xl = cx-i; } else { break; }
+        if (floor(textureLoad(sc_depth,vec2<i32>(cx-i,cy),0).r*255.+.5)-(pl.x-pl.y*f32(i)) > HOLE_DEEP) { xl = cx-i; } else { break; }
     }
     for (var i = 1; i < 32; i++) {
-        if (dep(cx+i,cy)-(pl.x+pl.y*f32(i)) > HOLE_DEEP) { xr = cx+i; } else { break; }
+        if (floor(textureLoad(sc_depth,vec2<i32>(cx+i,cy),0).r*255.+.5)-(pl.x+pl.y*f32(i)) > HOLE_DEEP) { xr = cx+i; } else { break; }
     }
     for (var j = 1; j < 24; j++) {
-        if (dep(cx,cy-j)-(pl.x-pl.z*f32(j)) > HOLE_DEEP) { yt = cy-j; } else { break; }
+        if (floor(textureLoad(sc_depth,vec2<i32>(cx,cy-j),0).r*255.+.5)-(pl.x-pl.z*f32(j)) > HOLE_DEEP) { yt = cy-j; } else { break; }
     }
     for (var j = 1; j < 24; j++) {
-        if (dep(cx,cy+j)-(pl.x+pl.z*f32(j)) > HOLE_DEEP) { yb = cy+j; } else { break; }
+        if (floor(textureLoad(sc_depth,vec2<i32>(cx,cy+j),0).r*255.+.5)-(pl.x+pl.z*f32(j)) > HOLE_DEEP) { yb = cy+j; } else { break; }
     }
     return vec4<f32>(f32(xl),f32(xr+1),f32(yt),f32(yb+1));
 }
@@ -134,7 +136,8 @@ const HOLE_LEN_HIDE1 = 4./15.;
 const HOLE_LEN_PEEK = 47./15.;
 const HOLE_LEN_HIDE2 = 6.;
 // ph: 0 walk to the rim, 1 peer, 2 crouch and push, 3 leap and dive, 4 gone, 5 the tail swishes, 6 gone,
-// 7 the head peeks and blinks, 8 gone for a while.
+// 7 the head peeks and blinks, 8 gone for a while; 9 the leap from the floor to the part, before 0; 10 the leap
+// from the part back to the floor, last.  q holds where a leap starts and ends.
 fn hole_phase_len(ph: f32) -> f32 {
     var l = array<f32,9>(0.,HOLE_LEN_PEER,HOLE_LEN_CROUCH,HOLE_LEN_DIVE,HOLE_LEN_HIDE0,HOLE_LEN_TAIL,HOLE_LEN_HIDE1,HOLE_LEN_PEEK,HOLE_LEN_HIDE2);
     return l[u32(clamp(ph,0.,8.))];
@@ -145,15 +148,14 @@ fn hole_centre_ok(ac: Act) -> bool {
     let c = hole_centre_pt(ac)*.25;
     return dep(i32(c.x),i32(c.y)) > ac.g.x+HOLE_DEEP*.5;
 }
-// Is the row of the top face from `a` to `b` (points) at depth-texel row j on the plane?
-fn hole_row_clear(j: i32, a: f32, b: f32, pl: vec4<f32>, cx: f32, cy: f32) -> bool {
-    let i0 = i32(floor(min(a,b)*.25)); let i1 = i32(floor(max(a,b)*.25));
-    for (var i = i0; i <= i1; i += 2) {
-        let d = dep(i,j);
-        let p = pl.x+pl.y*(f32(i)-cx)+pl.z*(f32(j)-cy);
-        if (d > .5 && abs(d-p) > 3.) { return false; }
+// How far (points) the top face carries the cat along depth-texel row j, from `a` toward `way`, `most` at the most.
+fn hole_run(j: i32, a: f32, way: f32, most: f32, pl: vec4<f32>, cx: f32, cy: f32) -> f32 {
+    for (var s = 0.; s <= most; s += 8.) {
+        let i = floor((a+way*s)*.25); let d = dep(i32(i),j);
+        // (The first texel is still half rim.)
+        if (s > 0. && (d < .5 || abs(d-pl.x-pl.y*(i-cx)-pl.z*(f32(j)-cy)) > 3.)) { return s-8.; }
     }
-    return true;
+    return most;
 }
 // Lock a hole for a visit: returns an act (a.x = 0 when it is no good).  `cand` is a scan unit's result,
 // `view` the view's size in points, `from_left` the side the cat comes from by default.
@@ -161,16 +163,20 @@ fn hole_start(cand: vec4<f32>, view: vec2<f32>, from_left: bool) -> Act {
     var ac = act_zero();
     if (cand.w <= 0. || !depth_ok()) { return ac; }
     let sh = hole_shape(u32(cand.z)-1u);
-    let cx = i32(cand.x); let cy = i32(cand.y);
-    let pl = hole_plane(cx,cy,sh.x,sh.y);
-    let rims = hole_measure(cx,cy,vec4<f32>(pl.x,pl.y,pl.z,0.));
+    var cx = i32(cand.x); var cy = i32(cand.y);
+    var pl = hole_plane(cx,cy,sh.x,sh.y);
+    var rims = hole_measure(cx,cy,pl);
+    // The scan's grid is coarse: once more from the middle of the rims, or a hole met off its centre looks too small.
+    let mx = i32(floor((rims.x+rims.y)*.5)); let my = i32(floor((rims.z+rims.w)*.5));
+    pl.x += pl.y*f32(mx-cx)+pl.z*f32(my-cy); cx = mx; cy = my;
+    rims = hole_measure(cx,cy,pl);
     let w = (rims.y-rims.x)*4.; let h = (rims.w-rims.z)*4.;
     if (w < HOLE_MIN_W || h < HOLE_MIN_H || w > 200. || h > 120.) { return ac; }
     let rs = ride_scale();
     let ctr = vec2<f32>(rims.x+rims.y,rims.z+rims.w)*2.;
     // the hole must be in the open: not under a panel or bar
-    for (var j = 0u; j < cat_occupied_count(); j++) {
-        let r = cat_occupied(j);
+    for (var j = 0u; j < min(sc.edge_count,16u); j++) {
+        let r = sc_edge(j).rect;
         if (ctr.x+w*.5 > r.x-8. && ctr.x-w*.5 < r.x+r.z+8. && ctr.y+h*.5 > r.y-8. && ctr.y-h*.5 < r.y+r.w+8.) { return ac; }
     }
     let yw = rims.z*4.+.30*h;
@@ -178,16 +184,17 @@ fn hole_start(cand: vec4<f32>, view: vec2<f32>, from_left: bool) -> Act {
     let rim_l = ctr.x-.9165*a; let rim_r = ctr.x+.9165*a;
     let row = i32(yw*.25);
     let ccx = f32(cx); let ccy = f32(cy);
+    // From the rim back to where the cat stops, and from there as long a run-up as the face has room for.
+    let back = 46.*rs; let most = back+160.*rs;
     var side = select(-1.,1.,from_left);
-    var stop = select(rim_r+46.*rs,rim_l-46.*rs,side > 0.);
-    var ok = hole_row_clear(row,stop-side*(160.+56.)*rs,select(rim_r,rim_l,side > 0.)-side*4.,pl,ccx,ccy);
-    if (!ok) {
+    var run = hole_run(row,select(rim_r,rim_l,side > 0.)-side*4.,-side,most,pl,ccx,ccy);
+    if (run < back) {
         side = -side;
-        stop = select(rim_r+46.*rs,rim_l-46.*rs,side > 0.);
-        ok = hole_row_clear(row,stop-side*(160.+56.)*rs,select(rim_r,rim_l,side > 0.)-side*4.,pl,ccx,ccy);
+        run = hole_run(row,select(rim_r,rim_l,side > 0.)-side*4.,-side,most,pl,ccx,ccy);
     }
-    if (!ok) { return ac; }
-    let start = stop-side*160.*rs;
+    if (run < back) { return ac; }
+    let stop = select(rim_r+back,rim_l-back,side > 0.);
+    let start = stop-side*(run-back);
     // the plane at the middle of the rims
     let mid = vec2<f32>(ctr.x*.25-.5,ctr.y*.25-.5);
     let p0 = pl.x+pl.y*(mid.x-ccx)+pl.z*(mid.y-ccy);
@@ -198,11 +205,30 @@ fn hole_start(cand: vec4<f32>, view: vec2<f32>, from_left: bool) -> Act {
     ac.h = vec4<f32>(yw,start,stop,side);
     return ac;
 }
+fn hole_leave(ac0: Act) -> Act {
+    let k = cat_k(); let c = hole_centre_pt(ac0);
+    let from_ = select(act_pos(ac0),c,ac0.a.y > 2. && ac0.a.y < 9.);
+    let near = free_near(from_.x); let to = select(from_.x,near,near >= 0.);
+    var ac = act_ph(ac0,10.);
+    ac.a.w = select(-1.,1.,to >= from_.x);
+    ac.q = vec4<f32>(from_.x,from_.y-49.*k,to,floor_y()-49.*k);
+    return ac;
+}
 fn hole_update(ac0: Act, dt: f32) -> Act {
     var ac = ac0;
-    if (!depth_ok() || sc.reduced_motion > .5 || !hole_centre_ok(ac)) { return act_end(ac,2.); }
     let k = cat_k(); let side = ac.h.w;
+    if (sc.reduced_motion > .5) { return act_end(ac,2.); }
     ac.a.z += dt;
+    if (ac.a.y == 10.) {
+        if (ac.a.z >= LEAP_LEN) { return act_end(act_at(ac,ac.q.z,floor_y()),1.); }
+        return ac;
+    }
+    // The part turned or went away: down to the floor from where it is.
+    if (!depth_ok() || !hole_centre_ok(ac)) { return hole_leave(ac); }
+    if (ac.a.y == 9.) {
+        if (ac.a.z >= LEAP_LEN) { ac = act_ph(ac,0.); }
+        return ac;
+    }
     if (ac.a.y == 0.) {
         var p = act_pos(ac);
         p.x += side*WALK_SPEED*k*dt;
@@ -212,7 +238,7 @@ fn hole_update(ac0: Act, dt: f32) -> Act {
         return ac;
     }
     if (ac.a.z >= hole_phase_len(ac.a.y)) {
-        if (ac.a.y >= 8.) { return act_end(ac,2.); }
+        if (ac.a.y >= 8.) { return hole_leave(ac); }
         ac = act_ph(ac,ac.a.y+1.);
     }
     return ac;
@@ -224,10 +250,11 @@ fn hole_draw(ac: Act) -> Draw {
     let yw = ac.h.x; let xs = ac.h.z;
     let fr = floor(t*HOLE_FPS);
     var d = draw_hidden();
+    if (ph >= 9.) { return leap_draw(t,ac.q.xy,ac.q.zw,ac.a.w,30.*rs,select(1.,-1.,ph == 9.)); }
     if (ph == 0.) {
         let x = act_pos(ac).x;
         d = draw_stand(gait(x,side,WALK,WALK_STRIDE),snap(x,side,WALK,WALK_STRIDE),yw,side);
-        d.pp = vec2<f32>(x,yw); d.fade = clamp(t/.6,0.,1.);
+        d.pp = vec2<f32>(x,yw);
     } else if (ph == 1.) {
         var sq = array<f32,16>(0.,0.,1.,1.,1.,2.,2.,2.,1.,1.,2.,2.,2.,1.,1.,1.);
         d = draw_stand(PEER.x+sq[u32(min(fr,15.))],xs,yw,side);
@@ -240,7 +267,8 @@ fn hole_draw(ac: Act) -> Draw {
     } else if (ph == 3.) {
         var cl = array<f32,18>(5.,6.,6.,7.,7.,0.,1.,1.,2.,2.,3.,3.,4.,4.,4.,4.,4.,4.);
         let n = u32(min(fr,17.));
-        let xin = c.x-4.*rs; let yin = c.y+4.*rs;
+        // The head goes in first and sticks out ahead of the cat's middle: what crosses the rim is kept over the centre.
+        let xin = c.x-side*clamp(79.-6.*fr,-4.,13.)*rs; let yin = c.y+4.*rs;
         let s = min(1.,(fr+1.)/8.); let s2 = s*s*(3.-2.*s);
         let px = xs+(xin-xs)*s2; let py = yw+(yin-yw)*s2;
         let kk = max(0.,fr+1.-8.);
@@ -249,7 +277,8 @@ fn hole_draw(ac: Act) -> Draw {
         let cell_ = select(POUNCE.x+cl[n],DUCK.x+cl[n],duck);
         d = draw_stand(cell_,px,py+yoff,side);
         d.kk = k*select(1.,1.366,duck);
-        d.pp = vec2<f32>(px,py);
+        // On its way in the cat stands ever less on the face: over the hole, the front rim alone cuts it.
+        d.pp = vec2<f32>(px,py-8.*s2*rs);
     } else if (ph == 5.) {
         let tx = c.x+8.*rs; let ty = c.y+8.*rs;
         var yoff = 26.*rs; var cell_ = TAIL_UP.x+1.;
@@ -276,12 +305,24 @@ fn dep_f(i: i32, j: i32, f: vec2<f32>) -> vec2<f32> {
     let v = dep(i,j);
     return vec2<f32>(v*(f.x*f.y),select(0.,f.x*f.y,v > .5));
 }
+// The host draws the sprite in a box it read back a few frames ago, and a dive falls up to 27 points a picture.
+// So the box also holds the cat's next picture, and `overlay` works from the point on the screen, not in the box.
+fn hole_box(ac: Act, d: Draw) -> vec4<f32> {
+    var on = ac;
+    on.a.z += 1./HOLE_FPS;
+    let a = draw_box(d); let b = draw_box(hole_draw(on));
+    let l = min(a.x,b.x); let t = min(a.y,b.y);
+    // (The host takes a box of 256 points at the most.)
+    return vec4<f32>(l,t,min(max(a.x+a.z,b.x+b.z)-l,256.),min(max(a.y+a.w,b.y+b.w)-t,256.));
+}
 // How much of the cat shows at the view point X: 1 in the open, 0 where the model is nearer than the cat.
 // The cat is a vertical billboard: its depth is the plane's at its standing point plus the wall's rate per
 // point of screen height; the picture's depth at X is compared with it (see hole.py in the study).
 fn hole_visible(ac: Act, d: Draw, X: vec2<f32>) -> vec2<f32> {
+    // Below the front rim the cat is behind the part, and gone: it doesn't come out again where the part ends.
+    if (X.y > ac.e.w*4.+4.) { return vec2<f32>(0.); }
     let rs = ride_scale();
-    let pl = vec4<f32>(ac.g.x,ac.g.y,ac.g.z,ac.g.w);
+    let pl = ac.g;
     let mid = vec2<f32>((ac.e.x+ac.e.y)*.5,(ac.e.z+ac.e.w)*.5);
     let cxi = floor(mid.x); let cyi = floor(mid.y);   // the texel the plane was measured about (its centre)
     let tx = X.x*.25-.5; let ty = X.y*.25-.5;
