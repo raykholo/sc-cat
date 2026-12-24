@@ -2,7 +2,8 @@
 // the idle visit to the view gizmo).  While an act runs the plain visit machine in pointer-cat.wgsl is paused
 // and its saved values are put back, so with no act the cat behaves exactly as it always did.
 //
-// State grid (16 x 17 RGBA16F texels).  Row 0 is the machine; rows 1 to 16 are the hole scan (cat-hole.wgsl).
+// State grid (16 x 18 RGBA16F texels).  Row 0 is the machine; rows 1 to 16 are the hole scan (cat-hole.wgsl); row 17
+// is the yarn ball (cat-yarn.wgsl) and, at column 4, the habits' clocks (cat-idle.wgsl).
 //   texels 0-3   the visit (see pointer-cat.wgsl)
 //   texel 4  a   act (0 none, 1 climb, 2 ride, 3 hole, 4 idle visit), phase, seconds in the phase, facing
 //   texel 5  p   x high, y high, x low, y low (a half drops the low part of a position, so it is kept apart)
@@ -14,6 +15,7 @@
 //   texel 10 m   idle whole seconds, idle fraction of a second, flags, end code
 //   texel 11     the cat tree's toy: angle, angular velocity (cat-tree.wgsl)
 //   (act 5 is the cat tree visit, cat-tree.wgsl: a, p, and g as the climb; h the leap's start)
+//   (acts 6 and 7 are the agent cat and its way back, below; 8, 9, and 10 the three habits, cat-idle.wgsl)
 const A_CLIMB = 1.;
 const A_RIDE = 2.;
 const A_HOLE = 3.;

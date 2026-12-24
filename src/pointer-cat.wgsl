@@ -3,6 +3,7 @@
 //   1: clock (s mod 8), clicks, visit stamp, wait stamp (a stamp is seconds mod 128, divided by 128)
 //   2: normalized pointer, quiet time, x (low part: what the half dropped, times 1024)
 //  15: last action signal, goal x (normalized), way it last walked (-1, 0, 1), seconds since it last turned (capped at 15)
+//  12: unsaved a frame ago, refused age, seconds left to answer a save, refusal answered
 //   3: pounce/approach start x (normalized), target x (normalized), visit seed, pointer reaction (0 pounce, 1 walk over)
 // Modes: 0 hidden, 1 walk, 2 sit, 3 nap, 4 get up, 5 leave, 6 flee (trot), 7 walk over to the pointer,
 //        8 watch the pointer, 9 pounce (notice, crouch, wiggle, launch, flight, landing, settle),
@@ -35,8 +36,9 @@ fn pounce_at(age: f32) -> vec2f {
     return vec2f(11.,1.);
 }
 fn state(px: ScStatePixel) -> vec4f {
-    if (px.texel.y == 17u) { return yarn_state(px.texel.x); }
-    if (px.texel.y >= 1u) { return hole_scan(px.texel); }   // rows 1 and up: the hole scan
+    let clocks = px.texel.y == 17u && px.texel.x == 4u;   // the habits' own texel goes through the machine below
+    if (px.texel.y == 17u && !clocks) { return yarn_state(px.texel.x); }
+    if (px.texel.y >= 1u && !clocks) { return hole_scan(px.texel); }   // rows 1 to 16: the hole scan
     let v = view_pt(); let s = cat_size(); let k = s.x/170.;
     let clock = sc.time % 8.; let clicks = f32(sc.clicks % 1024u);
     var b = textureLoad(sc_state_prev, vec2<i32>(0,0),0);
@@ -52,6 +54,8 @@ fn state(px: ScStatePixel) -> vec4f {
     }
     var ac = act_load(true);
     if (sc.frame < .5) { ac = act_zero(); }
+    var hb = textureLoad(sc_state_prev, vec2<i32>(4,17),0);
+    if (sc.frame < .5) { hb = vec4f(0.); }
     let tr = tree_read();
     let ac_t0 = ac.a.z; let ac_ph0 = ac.a.y; let ac_a0 = ac.a.x;
     var toy = textureLoad(sc_state_prev, vec2<i32>(11,0),0);
@@ -86,6 +90,7 @@ fn state(px: ScStatePixel) -> vec4f {
         let xn = centre/v.x; let hi = floor(xn*1024.)/1024.;
         let agent_face = ac.a.w;
         if (ac.a.x == A_HAND_BACK && ac.a.z >= .45) { ac = act_zero(); }
+        if (clocks) { return hb; }
         if (px.texel.x == 0u) { return vec4f(hi,2.,0.,agent_face); }
         if (px.texel.x == 1u) { return vec4f(clock,clicks,stamp_ago(0.),stamp_ago(0.)); }
         if (px.texel.x == 2u) { return vec4f(pointer/v,0.,(xn-hi)*1024.); }
@@ -115,14 +120,24 @@ fn state(px: ScStatePixel) -> vec4f {
         if (idle_f >= 1.) { idle_f -= 1.; idle_s = min(idle_s+1.,2000.); }
     }
 
-    // Texel 12: previous ages and once-per-event consumed flags.
+    // The habits' clocks (cat-idle.wgsl).
+    let unmoved = length(pointer-old.xy*v) <= 18.*dt+.25;
+    hb.x = select(0.,min(hb.x+dt,4.),inside && unmoved && sc.activity == 4u);
+    // The host says "a tool, a dialog, or a job is running" with one bit. A press shows it is a tool or a dialog:
+    // then the cat gives the person four seconds more, and a moving pointer stops the count.
+    if ((sc.activity&2u) == 0u) { hb.y = 0.; }
+    else if ((sc.activity&1u) != 0u) { hb.y = -4.; }
+    else if (unmoved || !inside) { hb.y = min(hb.y+dt,2.); }
+    if (t.x-clock > 4.) { hb.z = max(hb.z-1.,0.); hb.w = max(hb.w-1.,0.); }
+
+    // Texel 12: what the host said a frame ago, the time left to answer a save, and whether a refusal was answered.
     var events = textureLoad(sc_state_prev,vec2<i32>(12,0),0);
-    let saved = sc_value(8u); let refused = sc_value(9u);
-    if (sc.frame < .5) { events = vec4f(-1.,-1.,0.,0.); }
+    let refused = sc_value(9u);
+    if (sc.frame < .5) { events = vec4f(0.,-1.,0.,0.); }
     // Tolerance covers half-float rounding.
-    if (saved < 0. || saved < events.x-.02) { events.z = 0.; }
     if (refused < 0. || refused < events.y-.02) { events.w = 0.; }
-    events.x = saved; events.y = refused;
+    events.z = select(max(events.z-dt,0.),8.,events.x > .5 && sc.unsaved == 0u);
+    events.x = f32(sc.unsaved); events.y = refused;
     let signal = sc_value(15u);
 var walk = textureLoad(sc_state_prev,vec2<i32>(15,0),0);
 let previous_signal = walk.x;
@@ -198,8 +213,6 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
     if (reacting && (mode == 2. || mode == 10.)) {
         if (behaviour(2u) && refused >= 0. && refused < 4. && events.w < .5 && sc_value(10u) >= 0. && sc_value(11u) >= 0.) {
             events.w = 1.; mode = 14.;
-        } else if (behaviour(1u) && saved >= 0. && saved < 3. && events.z < .5) {
-            events.z = 1.; mode = 12.;
         } else if (behaviour(4u) && abs(sc_value(12u)) > .15) { face = select(-1.,1.,sc_value(12u) > 0.); }
     }
     if (mode == 14.) {
@@ -226,9 +239,24 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
     else if (ac.a.x == A_HOLE) { ac = hole_update(ac,dt); }
     else if (ac.a.x == A_IDLE) { ac = idle_update(ac,dt,v,moved); }
     else if (ac.a.x == A_TREE) { ac = tree_update(ac,dt,v,moved,tr); }
+    else if (ac.a.x >= A_SAVED) { ac = habit_update(ac,dt,pointer); }
     // ---- the one walker: it picks a goal, keeps it, and turns round only for a goal well behind it ----
     let busy = (mode >= 7. && mode <= 9.) || mode == 13. || mode == 14. || mode == 16. || mode == 17.;
     let yarn = behaviour(256u);
+    // The habits start from a cat at rest. While the pointer rests beside a bar the cat can pat, it doesn't climb.
+    var hold = false;
+    if (ac.a.x == 0. && ac.m.w == 0. && !reduced && !yarn) {
+        let settled = (mode == 2. || mode == 10.) && b.y == mode;
+        if (settled && hb.y >= 2.) { ac = habit_start(A_WORK,x,face,pointer); }
+        else if (settled && behaviour(1u) && events.z > 0. && hb.z <= 0. && (sc.activity&3u) == 0u) {
+            ac = habit_start(A_SAVED,x,face,pointer); hb.z = SAVED_TURNS; events.z = 0.;
+        } else if (energy > 0. && hb.x > 0. && hb.w <= 0.) {
+            let pat = pat_start(x,pointer);
+            hold = pat.a.x != 0.;
+            if (hold && settled && hb.x >= 4. && abs(pointer.x-x) < s.x*2.) { ac = pat; hb.w = PAT_TURNS; }
+        }
+    }
+    if (ac.a.x >= A_SAVED) { hb.y = min(hb.y,0.); }
     var goal = walk.y*v.x;
     if (sc.frame < .5) { goal = x; walk = vec4f(signal,0.,0.,15.); }
     walk.w = min(walk.w+dt,15.);
@@ -249,7 +277,7 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
         // Something in the way with the pointer over it: wait on this side, don't hop from one side to the other.
         let over = floor_obstacle(x,goal);
         if (over.z > 0. && aim > over.x && aim < over.x+over.z) { goal = free_near(select(over.x-s.x*.5-9.,over.x+over.z+s.x*.5+9.,x > over.x)); }
-        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8. && walk.w > 1.5) { ac = roam_start(x,pointer); }
+        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8. && walk.w > 1.5 && !hold && (quiet > .25 || hb.w > 0.)) { ac = roam_start(x,pointer); }
         if (ac.a.x == 0. && energy > 0. && (mode == 2. || mode == 10.) && b.y == mode && quiet > .5 && (flags & 1u) == 0u && visit < 50. && !yarn
             && abs(pointer.x-x) < R_REACH_X*rs && pointer.y > gy-R_REACH_UP*rs && pointer.y < gy-62.*rs && ride_room(pointer)) {
             ac = ride_start(act_zero(),x,pointer/rs,select(-1.,1.,pointer.x >= x));
@@ -257,7 +285,7 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
         }
         // Outings: every so often a resting cat goes to hide in a hole of the part, or runs up a wall. A cat that runs laps hardly ever rests, so it leaves from the run.
         let wait = max(20./max(energy,.01),13.);
-        if (ac.a.x == 0. && energy > 0. && !yarn && button.z <= 0. && ring(t.w) > wait && walk.w > 1.5
+        if (ac.a.x == 0. && energy > 0. && !yarn && !hold && button.z <= 0. && ring(t.w) > wait && walk.w > 1.5
             && (((mode == 2. || mode == 10.) && b.y == mode) || (trots() && inside && idle_s > 18./energy && (b.y == 1. || b.y == 6.)))) {
             if (rnd(7.) < .5 && depth_ok()) {
                 ac = hole_start(hole_pick(rnd(9.)),v,x < v.x*.5);
@@ -300,6 +328,7 @@ ac.m = vec4f(idle_s,idle_f,f32(flags),0.);
     // x is stored as a multiple of 1/1024 (exact in a half) plus the remainder, so a slow step is not rounded away.
     let xn = x/v.x;
     let hi = floor(xn*1024.)/1024.;
+    if (clocks) { return hb; }
     if (px.texel.x == 15u) { return vec4f(signal,goal/v.x,walk.z,walk.w); }
 if (px.texel.x == 0u) { return vec4f(hi,mode,age,face); }
     if (px.texel.x == 1u) { return vec4f(clock,clicks,t.z,t.w); }
@@ -349,6 +378,7 @@ fn act_draw(ac: Act) -> Draw {
     if (ac.a.x == A_RIDE) { return ride_draw(ac); }
     if (ac.a.x == A_HOLE) { return hole_draw(ac); }
     if (ac.a.x == A_TREE) { return tree_draw(ac,seed); }
+    if (ac.a.x >= A_SAVED) { return habit_draw(ac); }
     return idle_draw(ac);
 }
 
@@ -376,7 +406,7 @@ fn place(i: u32) -> ScSprite {
         let d = act_draw(ac);
         var box = draw_box(d);
         if (d.occl) { box = hole_box(ac,d); }
-        return ScSprite(box,u32(d.show),u32(d.show && ac.a.x == A_CLIMB && ac.g.z > .5 && !yarn_target()));
+        return ScSprite(box,u32(d.show),u32(d.show && (ac.a.x >= A_SAVED || (ac.a.x == A_CLIMB && ac.g.z > .5)) && !yarn_target()));
     }
     let b = textureLoad(sc_state,vec2<i32>(0,0),0); let s = cat_size();
     var x = cat_x(b); var show = b.y != 0.;

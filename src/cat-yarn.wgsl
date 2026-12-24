@@ -1,6 +1,6 @@
 // Row 17 (rows 1..16 remain the hole scan): 0 position/velocity in points;
 // 1 previous pointer/filtered velocity; 2 grabbed, visibility, wind, bat cooldown;
-// 3 previous clock/buttons. Sprite 3 borrows the second paw-print slot while visible.
+// 3 previous clock/buttons; 4 belongs to the habits (cat-idle.wgsl). Sprite 3 borrows the second paw-print slot while visible.
 fn yarn_visible() -> bool { return textureLoad(sc_state,vec2<i32>(2,17),0).y > .01; }
 fn yarn_state(col: u32) -> vec4<f32> {
     let v = view_pt(); let frad = 10.;
