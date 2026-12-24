@@ -14,11 +14,13 @@ const close = (text, at) => { // the index after the bracket that closes the one
 };
 export const withBudget = source => {
   const text = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  const put = [];
+  const put = [], zeros = [];
   for (const m of text.matchAll(/\bfn\s+\w+\s*\(/g)) {
     const after = close(text, m.index + m[0].length - 1), body = text.indexOf('{', after);
     const type = text.slice(after, body).replace('->', '').trim();
-    put.push([body + 1, SPEND(type ? `return ${type}();` : 'return;')]);
+    // The zero value has a name of its own: in a packed shader a parameter can have the same letter as the type.
+    if (type) zeros.push(`const sc_zero_${zeros.length} = ${type}();`);
+    put.push([body + 1, SPEND(type ? `return sc_zero_${zeros.length - 1};` : 'return;')]);
   }
   for (const m of text.matchAll(/\b(for|while)\s*\(/g)) {
     const body = text.indexOf('{', close(text, m.index + m[0].length - 1));
@@ -27,5 +29,5 @@ export const withBudget = source => {
   for (const m of text.matchAll(/\bloop\s*\{/g)) put.push([m.index + m[0].length, SPEND('break;')]);
   let out = text;
   for (const [at, code] of put.sort((a, b) => b[0] - a[0])) out = out.slice(0, at) + code + out.slice(at);
-  return out;
+  return `${out}\n${zeros.join('\n')}\n`;
 };

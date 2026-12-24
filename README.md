@@ -19,6 +19,13 @@ Choose chase to keep the purple arrow: the cat follows it only after your pointe
   in, stretches front and back, and gives the occasional slow blink. After a long while it curls up
   to sleep with its tail tucked under its chin, then gets up, stretches, and wanders off.
 - **Reminds you to save.** While the host's reminder is due, it walks along the floor to the spot below Save (calm stays put).
+- **Stretches when you save.** It stretches front paws first, sits, and gives your pointer one slow blink. At most
+  once in three minutes, and only while its stretch after saving is turned on.
+- **Keeps you company while the app works.** After two seconds it lies down where it is, watches with a flicking
+  tail, and gets up when the work is done. An open tool or dialog counts too, once your pointer rests.
+- **Pats a button you can't decide on.** Rest the pointer for four seconds on a button near the end of a bar while a
+  cat with energy sits beside it: it pats the bar's edge twice, then looks at your pointer. At most once in five
+  minutes. It never covers the button's text, and doesn't pat while a tool is active.
 - **Notices the pointer.** Its ears turn toward the pointer and its tail flicks when it's close.
 - **Plays, once a visit.** When the pointer rests low in an empty part of the view, the cat watches it
   for a moment, then either walks over and sits beside it, or crouches, wiggles, and pounces.

@@ -16,11 +16,11 @@ listed below. Coordinates use view points. The x axis points rightward; the y ax
 | 5 | hook-x | Toy hook x. [cat-tree.wgsl](../src/cat-tree.wgsl), `tree_read`. |
 | 6 | hook-y | Toy hook y. [cat-tree.wgsl](../src/cat-tree.wgsl), `tree_read`. |
 | 7 | zu | View points per model millimetre along projected world Z. At 0.01 or less, we estimate it from the perch-to-door distance; the result is clamped to 0.05–6. [cat-tree.wgsl](../src/cat-tree.wgsl), `tree_read`. |
-| 8 | saved-age | Seconds since saving; negative means no event. A decrease exceeding 0.02 resets the consumed flag. [pointer-cat.wgsl](../src/pointer-cat.wgsl), event tracking. |
-| 9 | refused-age | Seconds since a refused action; negative means no event. Uses the same reset rule as saved-age. [pointer-cat.wgsl](../src/pointer-cat.wgsl), event tracking. |
+| 8 | saved-age | Seconds since saving; negative means no event. No longer read: the cat follows `sc.unsaved` (see Unsaved work and activity below). |
+| 9 | refused-age | Seconds since a refused action; negative means no event. A decrease exceeding 0.02 resets the consumed flag. [pointer-cat.wgsl](../src/pointer-cat.wgsl), event tracking. |
 | 10 | refused-x | Refused action position x; must be nonnegative for a reaction. [pointer-cat.wgsl](../src/pointer-cat.wgsl), mode 14. |
 | 11 | refused-y | Refused action position y; must be nonnegative for a reaction. [pointer-cat.wgsl](../src/pointer-cat.wgsl), mode 14. |
-| 12 | orbit-spin | Signed spin: magnitude above 0.15 turns the seated cat toward the spin and selects its watching pose. [pointer-cat.wgsl](../src/pointer-cat.wgsl), `pose_at` and reaction selection. |
+| 12 | orbit-spin | Signed spin: magnitude above 0.15 turns the seated cat toward the spin, selects its watching pose, and ends a habit. [pointer-cat.wgsl](../src/pointer-cat.wgsl), `pose_at` and reaction selection. |
 | 13 | local-hour | Local hour; night is 22:00 through before 06:00. [cat-space.wgsl](../src/cat-space.wgsl), `night_nap`. |
 | 14 | save-nudge | Behaviour bit mask, despite the declared ID. Clamped to 0–511 and converted to an unsigned integer. [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`. |
 | 15 | action | A changed nonzero value triggers an action: positive pets the cat; negative feeds it. Change the value for another action. [pointer-cat.wgsl](../src/pointer-cat.wgsl), signal tracking and modes 16–17. |
@@ -36,7 +36,7 @@ The bit test is in [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`.
 
 | Bit | Behaviour | Effect and source |
 |---|---|---|
-| 1 | Saved | A save less than three seconds old prompts a stretch once per event while resting and free to react. [pointer-cat.wgsl](../src/pointer-cat.wgsl), reaction selection and mode 12. |
+| 1 | Saved | When `sc.unsaved` goes from 1 to 0, a resting cat stretches, sits, and blinks slowly toward the pointer: within eight seconds of the save, and at most once in three minutes. [cat-idle.wgsl](../src/cat-idle.wgsl), act 8. |
 | 2 | Refused | A refusal less than four seconds old makes the cat face its position, briefly retreat if close, and watch it. Once per event while free to react. [pointer-cat.wgsl](../src/pointer-cat.wgsl), mode 14. |
 | 4 | Orbit | Watch signed orbit spin while seated. [pointer-cat.wgsl](../src/pointer-cat.wgsl), `pose_at`. |
 | 8 | Paw prints | Leave temporary prints while walking on free ground; disabled with reduced motion. [pointer-cat.wgsl](../src/pointer-cat.wgsl), state texels 13–14 and print drawing. |
@@ -47,6 +47,20 @@ The bit test is in [cat-space.wgsl](../src/cat-space.wgsl), `behaviour`.
 | 256 | Yarn ball | The yarn ball is out: the person throws it and the cat chases and bats it. The host clears it on "Put the yarn away" or after two minutes untouched. See Yarn input below. [cat-yarn.wgsl](../src/cat-yarn.wgsl). |
 
 Chase (no new bit): the host supplies the agent pointer as the overlay pointer only after the person's own pointer has been idle for 3 seconds; any movement, press, or scroll from the person restores theirs at once.
+
+## Unsaved work and activity
+
+| Input | Use |
+|---|---|
+| `sc.unsaved` | 1 while the design has unsaved changes. The step to 0 is the save the cat answers (bit 1). Discarding changes or opening another design makes the same step. |
+| `sc.activity` bit 1 | A button is held, something is being dragged, or the view turns: ends every habit. |
+| `sc.activity` bit 2 | A tool, a dialog, or a job is running. After two seconds of it with the pointer at rest (or outside the view), a resting cat lies down and watches until the bit clears. A press puts that off: six seconds, not two. No pat starts or goes on while it's set. |
+| `sc.activity` bit 4 | The pointer is over the host's controls. When this bit alone is set for four seconds with the pointer at rest, the cat may pat. |
+
+The host doesn't say where its progress display is, so the cat lies down where it is. It doesn't list single buttons
+either: the cat pats the end of the bar or menu (edge kinds 1 and 2) when the pointer rests in it, at most 80 points
+from that end. One more edge than before ends a habit; one fewer doesn't. Under agent control (bit 64) the cat
+notices neither saves nor work. See [cat-idle.wgsl](../src/cat-idle.wgsl), acts 8 to 10.
 
 ## Edges
 
@@ -77,7 +91,7 @@ uses bit 0 for primary held. Sprite 3 takes clicks while yarn is visible.
 The host must count these clicks as touches for its timeout.
 
 State row 17 is reserved for yarn: columns 0 position/velocity, 1 previous pointer
-and filtered velocity, 2 grabbed/opacity/unwind/bat cooldown, 3 clock/buttons.
+and filtered velocity, 2 grabbed/opacity/unwind/bat cooldown, 3 clock/buttons. Column 4 keeps the habits' clocks.
 Rows 1..16 retain the hole scan. The grid height is 18. Sprite 3 replaces the
 second paw-print pair while visible. The cat and tree toy retain their own sprites.
 The thread is drawn in the same rectangle. Existing pounce, bat, and watch atlas

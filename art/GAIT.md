@@ -78,6 +78,17 @@ is a greeting.
   nearly always down, hips, and chest lowered, shoulder blades riding up above the back, the head low and
   forward, small low steps, and the tail held low with only the tip twitching.
 
+## Three habits, from cells we already had
+
+- **After a save** (5.8 s): the 15-step stretch at 5 steps a second (front down, yawn, rise, hind leg), 0.8 s of
+  sitting, then the slow blink from `happy`: half shut 0.35 s, shut 0.7 s, half shut 0.35 s, and a last beat of sitting.
+- **While the app works**: `loaf` with the ears front, and the tail flicking for 0.94 s of every 2.6 s. It rises
+  through `stretch` 4 and 7 in half a second.
+- **The pat** (about 6 s): it walks until its whiskers are at the bar (78 cell points from its middle), sits 69 points
+  away, and swipes with `bat` 0 and 3 twice, 0.8 s each. The paw reaches 71 points, so only its tip is on the frame. A
+  bar lower than 56 cell points gets the crouched swat, `tbat` 0 and 1, from 75 points. Then `lookup` for 2.5 s, and
+  it turns and walks back until its whole cell is clear of the bar.
+
 ## Reference plates (public domain)
 
 Eadweard Muybridge, *Animal Locomotion* (Philadelphia, 1887):
