@@ -129,7 +129,7 @@ fn habit_update(ac0: Act, dt: f32, pt: vec2f) -> Act {
     var ac = ac0; let ph = ac.a.y; var x = act_pos(ac).x;
     ac.a.z = min(ac.a.z+dt,15.);
     let t = ac.a.z;
-    // A press or a drag, a tool, a panel that opens or closes, or a turning part ends each of them.
+    // A press, a tool, a change in the panels, or a turning part ends each of them (work: not the tool).
     let stop = (sc.activity&select(3u,1u,ac.a.x == A_WORK)) != 0u || f32(sc.edge_count) != ac.h.z || abs(sc_value(12u)) > .15;
     if (ac.a.x == A_PAT) {
         ac.e = edge_find(ac.e);

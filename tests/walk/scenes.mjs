@@ -30,7 +30,7 @@ const tour = stops => t => {
 const inRect = (p, e) => p[0] >= e[1][0] && p[0] <= e[1][0] + e[1][2] && p[1] >= e[1][1] && p[1] <= e[1][1] + e[1][3];
 
 export const scene = (name, o) => {
-  const { view = VIEW, edges = WINDOW, seconds = 40, energy = 1, pointer = () => [-1, -1], size = .66, scale = 1, values = {}, buttons = () => 0, clicks = () => 0, activity = () => 0, fps = FPS, ...rest } = o;
+  const { view = VIEW, edges = WINDOW, seconds = 40, energy = 1, pointer = () => [-1, -1], size = .66, scale = 1, values = {}, buttons = () => 0, clicks = () => 0, activity = () => 0, unsaved = () => false, reduced = false, fps = FPS, ...rest } = o;
   const frames = [];
   let before = null;
   for (let i = 0; i < seconds * fps; i++) {
@@ -39,7 +39,7 @@ export const scene = (name, o) => {
     const v = new Array(16).fill(-1); v[7] = 0; v[12] = 0; v[13] = 12; v[14] = 0; v[15] = 0;
     for (const [k, x] of Object.entries(values)) v[k] = typeof x === 'function' ? x(time) : x;
     const over = now.some(e => e[1][3] > 2 && inRect(p, e));
-    frames.push({ view, edges: now, time, frame: i, scale, size, energy: typeof energy === 'function' ? energy(time) : energy, pointer: p, clicks: clicks(time), buttons: buttons(time), activity: activity(time) | (over ? 4 : 0), values: v, reduced: false, moved: before !== null && before !== now });
+    frames.push({ view, edges: now, time, frame: i, scale, size, energy: typeof energy === 'function' ? energy(time) : energy, pointer: p, clicks: clicks(time), buttons: buttons(time), activity: activity(time) | (over ? 4 : 0), unsaved: unsaved(time) ? 1 : 0, values: v, reduced, moved: before !== null && before !== now });
     before = now;
   }
   return { name, frames, ...rest };
@@ -132,3 +132,41 @@ for (const energy of [1, 2, 3]) {
   SCENES.push(scene(`${e}: into a hole of the bolted flange`, small({ depth: flange, mayHide: true, seconds: 240, pointer: near(300, 640), expect: by('in the hole', 200, IN_HOLE) })));
   SCENES.push(scene(`${e}: into a hole of the part`, small({ depth: plate, mayHide: true, seconds: 90, pointer: near(1100, 640), expect: all(by('in the hole', 75, IN_HOLE), by('back on the floor', 90, (f, x) => f.time > 20 && f.act === 0 && f.mode === 2)) })));
 }
+
+// The three habits (src/cat-idle.wgsl): acts 8 (after a save), 9 (while the app works), and 10 (the pat).
+const SAVED = 8, WORK = 9, PAT = 10, TOOL = 2, PRESS = 1;
+const starts = (seen, act) => seen.filter((f, i) => f.act === act && seen[i - 1]?.act !== act).map(f => f.time);
+// The habit starts at these times, each within a second, and at no other.
+const begins = (act, ...times) => ({ seen }) => {
+  const at = starts(seen, act);
+  return at.length === times.length && at.every((t, i) => t >= times[i] - .05 && t <= times[i] + 1) ? [] : [`habit ${act} starts at [${at.map(t => t.toFixed(1))}], expected [${times}]`];
+};
+const over = (act, time) => ({ seen }) => (seen.some(f => f.time > time && f.act === act) ? [`habit ${act} still runs after ${time} s`] : []);
+const during = (act, phase, time) => ({ seen }) => {
+  const f = seen.find(f => f.time >= time);
+  return f.act === act && f.phase === phase ? [] : [`at ${time} s: act ${f.act}/${f.phase}, expected ${act}/${phase}`];
+};
+const between = (a, b) => t => t >= a && t < b;
+const rest = (x, y) => () => [x, y];
+const habit = (name, o) => SCENES.push(scene(`habit: ${name}`, { view: SMALL, edges: DEFAULT, energy: 0, pointer: rest(700, 500), seconds: 30, ...o }));
+const ANSWERS = { 14: 1 };   // "stretch after a save" is on
+
+habit('after a save', { values: ANSWERS, unsaved: between(3, 10), expect: all(begins(SAVED, 10), during(SAVED, 0, 12), over(SAVED, 16.5)) });
+habit('after a save, playful', { energy: 1, pointer: rest(-1, -1), values: ANSWERS, unsaved: between(3, 10), expect: begins(SAVED, 10) });
+habit('many saves, one stretch in three minutes', { values: ANSWERS, seconds: 240, unsaved: t => between(3, 10)(t) || between(60, 70)(t) || between(100, 150)(t) || between(160, 215)(t), expect: begins(SAVED, 10, 215) });
+habit('a save with the stretch turned off', { unsaved: between(3, 10), expect: begins(SAVED) });
+habit('the part turns during the stretch', { values: { ...ANSWERS, 12: t => (between(11, 12)(t) ? .6 : 0) }, unsaved: between(3, 10), expect: all(begins(SAVED, 10), during(SAVED, 1, 11.2), over(SAVED, 11.8)) });
+habit('a panel opens on the stretching cat', { edges: (a => t => (t < 11.5 ? DEFAULT : a))([...DEFAULT, [0, [1143, 316, 250, 494]]]), values: ANSWERS, unsaved: between(3, 10), expect: all(begins(SAVED, 10), over(SAVED, 11.6)) });
+habit('the app works for eight seconds', { activity: t => (between(10, 18)(t) ? TOOL : 0), expect: all(begins(WORK, 12), during(WORK, 0, 17), over(WORK, 18.7)) });
+habit('the app works for a moment', { activity: t => (between(10, 11.5)(t) ? TOOL : 0), expect: begins(WORK) });
+habit('a tool in use is not the app at work', { seconds: 60, pointer: t => [700 + 200 * Math.sin(t), 500], activity: t => (t > 5 ? TOOL | (t % 4 < .2 ? PRESS : 0) : 0), expect: begins(WORK) });
+// The pointer rests on the last button of the view bar: the cat comes, waits, and pats the bar's end.
+const BUTTON = [860, 790];
+habit('a pat at the button', { energy: 1, seconds: 60, pointer: rest(...BUTTON), expect: all(by('pats', 16, f => f.act === PAT && f.phase === 1), by('looks at the pointer', 19, f => f.act === PAT && f.phase === 2), over(PAT, 22)) });
+habit('one pat in five minutes', { energy: 1, seconds: 290, pointer: rest(...BUTTON), expect: ({ seen }) => (starts(seen, PAT).length === 1 ? [] : [`${starts(seen, PAT).length} pats`]) });
+habit('the pointer leaves during the pat', { energy: 1, pointer: t => (t < 11.8 ? BUTTON : [1100, 500]), expect: all(during(PAT, 1, 11.7), over(PAT, 13)) });
+habit('no pat while a tool is active', { energy: 1, pointer: rest(...BUTTON), activity: () => TOOL, expect: begins(PAT) });
+habit('no pat on the bare view', { energy: 1, pointer: rest(960, 700), expect: begins(PAT) });
+habit('reduced motion', { energy: 1, reduced: true, seconds: 40, pointer: rest(...BUTTON), values: ANSWERS, unsaved: between(3, 10), activity: t => (between(20, 30)(t) ? TOOL : 0), expect: all(begins(SAVED), begins(WORK), begins(PAT)) });
+// Saves and work while it climbs, rides, and hides: the check for every scene says no habit starts in the middle of one.
+habit('saves and work while it plays', { energy: 2, depth: plate, mayHide: true, seconds: 120, pointer: near(1100, 640), values: ANSWERS, unsaved: t => t % 9 < 6, activity: t => (t % 25 > 20 ? TOOL : 0), expect: undefined });

@@ -3,6 +3,7 @@
 //   - it never paces back and forth in place
 //   - calm mostly sits, playful walks
 //   - the host accepts every frame (one click target, finite boxes)
+//   - a habit (acts 8 to 10) never starts during a climb, a ride, a dive, or a tree visit
 //
 //   node walk.mjs [folder with the .wgsl sources] [--measure] [--packed=pointer-cat.wgsl] [--record=file]
 //   --measure prints the numbers and never fails (for comparing two versions of the shader).
@@ -158,7 +159,7 @@ const uniform = f => {
   put(0, [f.view[0] * f.scale, f.view[1] * f.scale, f.time, f.scale]);
   put(128, [0, f.frame, 16, 18]); put(144, [f.size, f.energy, 0, 0]);
   put(160, [f.pointer[0] < 0 ? -1 : f.pointer[0] * f.scale, f.pointer[1] < 0 ? -1 : f.pointer[1] * f.scale]);
-  put(168, [f.clicks], 'Uint32'); put(172, [f.reduced ? 1 : 0]); put(176, [f.activity, f.edges.length], 'Uint32');
+  put(168, [f.clicks], 'Uint32'); put(172, [f.reduced ? 1 : 0]); put(176, [f.activity, f.edges.length, f.unsaved], 'Uint32');
   f.edges.forEach(([kind, rect], i) => { put(192 + i * 16, rect); put(448 + i * 4, [kind], 'Uint32'); });
   put(512, f.values); put(576, [f.buttons], 'Uint32');
   return new Uint8Array(b);
@@ -225,11 +226,13 @@ for (const scene of SCENES) {
   if (record) for (const f of seen) drawn.push(JSON.stringify([scene.name, f.frame, f.sprites, f.mode, f.act, f.phase, f.goal, f.solid, f.out, f.over, f.kinds, f.spent, f.body]));
   const problem = (f, what) => ({ scene: scene.name, frame: f.frame, at: f.time.toFixed(2), what, mode: f.mode, act: `${f.act}/${f.phase}`, pointer: f.pointer.map(Math.round), body: f.body.map(Math.round) });
   const found = [];
-  let hiddenSince = null;
+  let hiddenSince = null, act = 0;
   for (const f of seen) {
     const clicks = f.sprites.filter(s => s.clicks).length;
     if (clicks > 1) found.push(problem(f, `${clicks} click targets`));
     if (f.sprites.some(s => !s.rect.every(Number.isFinite) || s.rect[2] > 256 || s.rect[3] > 256)) found.push(problem(f, 'a box the host refuses'));
+    if (f.act >= 8 && f.act !== act && act !== 0) found.push(problem(f, `habit ${f.act} starts during act ${act}`));
+    act = f.act;
     if (AGENT.has(f.act)) continue;
     if (f.out > 0) found.push(problem(f, `${f.out} of ${f.solid} samples outside the view`));
     if (f.over > 0) found.push(problem(f, `${f.over} of ${f.solid} samples behind rectangle ${Math.log2(f.kinds & -f.kinds)}`));
