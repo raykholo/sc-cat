@@ -59,7 +59,8 @@ Chase (no new bit): the host supplies the agent pointer as the overlay pointer o
 
 The host doesn't say where its progress display is, so the cat lies down where it is. It doesn't list single buttons
 either: the cat pats the end of the bar or menu (edge kinds 1 and 2) when the pointer rests in it, at most 80 points
-from that end. See [cat-idle.wgsl](../src/cat-idle.wgsl), acts 8 to 10.
+from that end. One more edge than before ends a habit; one fewer doesn't. Under agent control (bit 64) the cat
+notices neither saves nor work. See [cat-idle.wgsl](../src/cat-idle.wgsl), acts 8 to 10.
 
 ## Edges
 

@@ -86,7 +86,7 @@ is a greeting.
   through `stretch` 4 and 7 in half a second.
 - **The pat** (about 6 s): it walks until its whiskers are at the bar (78 cell points from its middle), sits 69 points
   away, and swipes with `bat` 0 and 3 twice, 0.8 s each. The paw reaches 71 points, so only its tip is on the frame. A
-  bar lower than 52 cell points gets the crouched swat, `tbat` 0 and 1, from 75 points. Then `lookup` for 2.5 s, and
+  bar lower than 56 cell points gets the crouched swat, `tbat` 0 and 1, from 75 points. Then `lookup` for 2.5 s, and
   it turns and walks back until its whole cell is clear of the bar.
 
 ## Reference plates (public domain)

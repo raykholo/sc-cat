@@ -90,7 +90,7 @@ fn state(px: ScStatePixel) -> vec4f {
         let xn = centre/v.x; let hi = floor(xn*1024.)/1024.;
         let agent_face = ac.a.w;
         if (ac.a.x == A_HAND_BACK && ac.a.z >= .45) { ac = act_zero(); }
-        if (clocks) { return hb; }
+        if (clocks) { return vec4f(0.,0.,hb.zw); }   // the agent's pointer and its jobs are not the person's
         if (px.texel.x == 0u) { return vec4f(hi,2.,0.,agent_face); }
         if (px.texel.x == 1u) { return vec4f(clock,clicks,stamp_ago(0.),stamp_ago(0.)); }
         if (px.texel.x == 2u) { return vec4f(pointer/v,0.,(xn-hi)*1024.); }
@@ -142,6 +142,8 @@ fn state(px: ScStatePixel) -> vec4f {
 var walk = textureLoad(sc_state_prev,vec2<i32>(15,0),0);
 let previous_signal = walk.x;
 if (signal != previous_signal && signal != 0.) {
+// A habit can have walked: the cat is petted or fed where it is, not where the habit began.
+if (ac.a.x >= A_SAVED) { x = act_pos(ac).x; }
 if (ac.a.x != A_CLIMB || ac.g.z < .5) { ac = act_zero(); } mode = select(17.,16.,signal > 0.); age = 0.;
 }
 if ((mode == 16. || mode == 17.) && age > 3.) { mode = 2.; }
@@ -243,7 +245,8 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
     // ---- the one walker: it picks a goal, keeps it, and turns round only for a goal well behind it ----
     let busy = (mode >= 7. && mode <= 9.) || mode == 13. || mode == 14. || mode == 16. || mode == 17.;
     let yarn = behaviour(256u);
-    // The habits start from a cat at rest. While the pointer rests beside a bar the cat can pat, it doesn't climb.
+    // The habits start from a cat at rest. While the pointer rests beside a bar the cat can pat, it doesn't climb, and
+    // over the controls it first waits a moment to see whether the pointer rests.
     var hold = false;
     if (ac.a.x == 0. && ac.m.w == 0. && !reduced && !yarn) {
         let settled = (mode == 2. || mode == 10.) && b.y == mode;
@@ -277,7 +280,8 @@ let s_mode = mode; let s_age = age; let s_face = face; let s_x = x; let s_t = t;
         // Something in the way with the pointer over it: wait on this side, don't hop from one side to the other.
         let over = floor_obstacle(x,goal);
         if (over.z > 0. && aim > over.x && aim < over.x+over.z) { goal = free_near(select(over.x-s.x*.5-9.,over.x+over.z+s.x*.5+9.,x > over.x)); }
-        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8. && walk.w > 1.5 && !hold && (quiet > .25 || hb.w > 0.)) { ac = roam_start(x,pointer); }
+        if (energy > 0. && inside && !yarn && button.z <= 0. && idle_s < 1. && ring(t.w) > 8. && walk.w > 1.5 && !hold
+            && (quiet > .25 || hb.w > 0. || (sc.activity&4u) == 0u)) { ac = roam_start(x,pointer); }
         if (ac.a.x == 0. && energy > 0. && (mode == 2. || mode == 10.) && b.y == mode && quiet > .5 && (flags & 1u) == 0u && visit < 50. && !yarn
             && abs(pointer.x-x) < R_REACH_X*rs && pointer.y > gy-R_REACH_UP*rs && pointer.y < gy-62.*rs && ride_room(pointer)) {
             ac = ride_start(act_zero(),x,pointer/rs,select(-1.,1.,pointer.x >= x));

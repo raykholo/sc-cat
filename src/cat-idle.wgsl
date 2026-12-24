@@ -79,8 +79,8 @@ fn idle_draw(ac: Act) -> Draw {
 // They start only from a cat that sits or loafs on the floor, so never during a climb, a dive, a ride, or a tree
 // visit.  State texel (4, 17): seconds the pointer has rested on the host's controls, seconds the app has worked,
 // and what is left of the wait before the next save stretch and the next pat, in turns of the 8 second clock (a
-// half can't count down minutes by a frame at a time).  Act slots: h the pointer and the edge count at the start;
-// for the pat also e the bar and g.x the way to it.
+// half can't count down minutes by a frame at a time).  Act slots: h the pointer at the start and the fewest
+// edges since; for the pat also e the bar and g.x the way to it.
 //   A_SAVED  ph 0 stretch, sit, slow blink toward the pointer, 1 cut short: rise from the stretch.
 //   A_WORK   ph 0 lie and watch with a flicking tail, 1 rise.
 //   A_PAT    ph 0 walk up to the bar, 1 two pats at its edge, 2 look at the pointer, 3 walk back to free floor.
@@ -100,7 +100,7 @@ fn habit_start(act: f32, x: f32, face: f32, pt: vec2f) -> Act {
     return act_at(ac,x,floor_y());
 }
 // A bar lower than a raised paw gets a low swat from a crouch, any other the side swipe of a sitting cat.
-fn pat_low(ac: Act) -> bool { return ac.e.y > floor_y()-52.*cat_k(); }
+fn pat_low(ac: Act) -> bool { return ac.e.y > floor_y()-56.*cat_k(); }
 // Where the cat's middle is when it is `off` cell points from the end of the bar.
 fn pat_x(ac: Act, off: f32) -> f32 {
     return select(ac.e.x+ac.e.z,ac.e.x,ac.g.x > 0.)-ac.g.x*off*cat_k();
@@ -129,8 +129,10 @@ fn habit_update(ac0: Act, dt: f32, pt: vec2f) -> Act {
     var ac = ac0; let ph = ac.a.y; var x = act_pos(ac).x;
     ac.a.z = min(ac.a.z+dt,15.);
     let t = ac.a.z;
-    // A press, a tool, a change in the panels, or a turning part ends each of them (work: not the tool).
-    let stop = (sc.activity&select(3u,1u,ac.a.x == A_WORK)) != 0u || f32(sc.edge_count) != ac.h.z || abs(sc_value(12u)) > .15;
+    // A press, a tool, a panel that opens, or a turning part ends each of them (work: not the tool).  One that goes
+    // away doesn't: the Save button's edge leaves with the save the cat answers.
+    let stop = (sc.activity&select(3u,1u,ac.a.x == A_WORK)) != 0u || f32(sc.edge_count) > ac.h.z || abs(sc_value(12u)) > .15;
+    ac.h.z = min(ac.h.z,f32(sc.edge_count));
     if (ac.a.x == A_PAT) {
         ac.e = edge_find(ac.e);
         if (ac.e.z <= 0. || !pat_clear(ac,x)) { return act_end(ac,1.); }
@@ -143,12 +145,13 @@ fn habit_update(ac0: Act, dt: f32, pt: vec2f) -> Act {
             if (abs(d) <= stp) { x = pat_sit(ac); ac = act_ph(ac,1.); }
         } else if (ph == 1. && t >= PAT_LEN) { ac = act_ph(ac,2.); }
         else if (ph == 2. && t >= 2.5) { ac = act_ph(ac,3.); }
-        else if (ph == 3.) {
-            ac.a.w = -ac.g.x;
-            x -= ac.g.x*stp;
-        }
+        else if (ph == 3.) { x -= ac.g.x*stp; }
         ac = act_at(ac,x,floor_y());
-        if (ac.a.y == 3. && free_at(x)) { ac.a.w = ac.g.x; return act_end(ac,1.); }
+        if (ac.a.y == 3.) {
+            let there = free_at(x);
+            ac.a.w = select(-ac.g.x,ac.g.x,there);   // away from the bar, and round to it again at the end
+            if (there) { return act_end(ac,1.); }
+        }
         return ac;
     }
     if (!free_at(x) || (ph == 1. && t >= RISE_LEN)) { return act_end(ac,1.); }
