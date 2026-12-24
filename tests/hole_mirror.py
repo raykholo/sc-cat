@@ -190,9 +190,10 @@ class Shader:
         return look
 
 
-def plate(radius=26.0, deep=None):
+def plate(radius=26.0, deep=None, ends=None, below=None):
     """The depth picture of a plate seen from above at a slant, with a round hole: through it, or `deep` points deep.
-    Its range is that of the bolted flange sample: about 2.17 points a level."""
+    Its range is that of the bolted flange sample: about 2.17 points a level.
+    It can end `ends` points below the hole's middle on the screen, with nothing there or a part of depth `below`."""
     sin, cos = math.sin(SLANT), math.cos(SLANT)
     rows = []
     for j in range(VIEW[1] // 4):
@@ -205,7 +206,7 @@ def plate(radius=26.0, deep=None):
                 run = flat + math.sqrt(radius * radius - x * x)   # over the hole to its far wall
                 drop = run * sin / cos
                 far += (min(drop, deep) if deep else drop) / sin
-            row.append(round(128 + far / 2.17))
+            row.append(round(128 + far / 2.17) if ends is None or y < ends else below or 0)
         rows.append(row)
     return rows
 

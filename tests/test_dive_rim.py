@@ -98,6 +98,24 @@ def test_peek():
             assert all(y + .5 <= front + 3 for _, y in seen[0]), f"peek, frame {number}: it hangs over the plate"
 
 
+def test_gone_means_gone():
+    """The plate ends a little below the hole, as a flange does. The cat falls on behind it and must not come out again
+    underneath: neither where there's no part at all, nor in front of another part farther down."""
+    for size in (0.66, 1.0):
+        for below in (None, 250):
+            shader = mirror.Shader(mirror.plate(40.0, ends=60.0, below=below), size, FOLDER)
+            for left in (True, False):
+                act = shader.visit(left)
+                for phase, frames in ((3, range(7, 18)), (5, (0, 1, 5, 20, 34, 35)), (7, (0, 3, 20, 44))):
+                    for number in frames:
+                        look = shader.frame(act, phase, number)
+                        for y in range(int(mirror.front_rim(mirror.CENTER[0], 40.0)) + 6, mirror.VIEW[1], 4):
+                            for x in range(int(mirror.CENTER[0]) - 100, int(mirror.CENTER[0]) + 100, 4):
+                                seen = look(x + .5, y + .5)
+                                if seen and mirror.ink(*seen[:3]) >= 128:
+                                    assert seen[3]()[0] < .5, f"size {size}, below {below}, phase {phase}, frame {number}: the cat shows at {x}, {y}"
+
+
 def test_a_late_box_changes_nothing():
     """The app draws in a box it read back some frames ago, how many varies: at most a picture of the dive.
     Every point of the cat must look the same in that box as in this frame's."""
