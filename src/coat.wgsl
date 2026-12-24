@@ -108,8 +108,9 @@ fn body_source(r: vec4f, tex: vec2f) -> vec2f {
     let reg = art_region(r,grown);
     // Persian body and plume share one warp so their join stays closed.
     let lean = sc_palette(15u).x < .3 || sc_palette(15u).y == 1.;
-    if reg == 1 || (lean && reg == 3) { return grown; }
-    // Keep the head and atlas legs at their orig coordinates.
+    if reg == 1 || (cell_no(r) < 16u && sc_palette(15u).y != 1. && reg == 2) || (lean && reg == 3) { return grown; }
+    // Keep the head and stationary legs at their original coordinates.
+    // Walking paws share the torso warp so their curled outlines stay joined.
     if reg == 2 {
         if sc_palette(15u).x < .3 && art_region(r,tex) == 1 { return tex; }
         // The mask says where the body goes on beneath the legs.
@@ -124,7 +125,7 @@ fn body_source(r: vec4f, tex: vec2f) -> vec2f {
         return vec2f(-1.);
     }
     let o = art_region(r,tex);
-    return select(tex,vec2f(-1.),reg != 0 && (o == 1 || (lean && o == 3)));
+    return select(tex,vec2f(-1.),reg != 0 && (o == 1 || (cell_no(r) < 16u && sc_palette(15u).y != 1. && o == 2) || (lean && o == 3)));
 }
 fn coat_sample(r: vec4f, tex: vec2f) -> vec4f {
     let orig = breed_uv(r,tex);
@@ -162,7 +163,9 @@ fn coat_sample(r: vec4f, tex: vec2f) -> vec4f {
                 adj = a.r > .79;
             }
         }
-        if adj { c = over(leg,c); } else { c = over(c,leg); }
+        if cell_no(r) >= 16u || fs.y == 1. {
+            if adj { c = over(leg,c); } else { c = over(c,leg); }
+        }
     }
     if fs.z == 0. || fs.y != 1. { return c; }
     return persian(c,r,tex);

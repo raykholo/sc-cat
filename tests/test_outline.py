@@ -318,3 +318,8 @@ class OutlineTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WalkWarpTests(unittest.TestCase):
+    def test_default_walk_has_no_warp_pieces(self):
+        self.assertFalse(warp_pieces('default', ('walk',), (0, 1)))

@@ -161,3 +161,8 @@ previous frame/chonk piece entries and adds none. Review pairs in
 ride_twist, and duck, with before/after pairs at chonk 0, 0.3, and 1.
 Only `scottish-fold.png`, `scottish-fold-chonk-0.png`, and
 `scottish-fold-chonk-1.png` goldens are refreshed for the corrected ear outline.
+
+The house walk samples legs with the continuous torso warp, keeping curled
+paws and outlines connected instead of compositing stationary legs over it.
+The Persian retains its separate fur and leg compositor. Leg mask ownership
+stays unchanged. Local markings and unwarped chonk 0.3 renders are preserved.

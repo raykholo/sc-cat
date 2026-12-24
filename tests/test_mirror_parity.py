@@ -85,7 +85,9 @@ EXCEPTIONS = {
     'art_region': ({'0': 1, '4': 2}, {'5': 2, '1': 4}),
     # Palette lookups become amount/breed attributes; truthiness replaces
     # zero tests, and Python spells the invalid vec2(-1) twice per return.
-    'body_source': ({'15': 3, '0': 1}, {'1': 2}),
+    # Walk breed guards add two palette lookups; CPU getattr defaults add
+    # two frame-limit literals. Breed IDs add two WGSL ones.
+    'body_source': ({'15': 5, '0': 1}, {'16': 2}),
     # WGSL inlines reserved-cell addressing; Python's fur_field helper does
     # that unpacking outside fur_at. Python indexes G and clamps scalar axes.
     # The explicit WGSL field > 0 balances Python's extra scalar clamp zeros.

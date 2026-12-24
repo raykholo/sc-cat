@@ -7,7 +7,7 @@ def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 image=module('image',ROOT/'scripts/coat-image.py'); check=module('check',ROOT/'scripts/check-coat.py')
 # Update only after reviewing the CPU mirror against the shader.
-COAT_WGSL_SHA256 = 'ae1a99bf83678f8c2f7e32894541ee48123c156a3d0ec9924f79036a46c1994d'
+COAT_WGSL_SHA256 = "0182178f5151bb3e4d76c1eb22df813294161df66281d250c646a375e2dd4581"
 DEFAULT=check.load(ROOT/'coats/default.json')
 body_bounds=json.loads((ROOT/'src/chonk-bounds.json').read_text())
 persian_heads=json.loads((ROOT/'src/persian-heads.json').read_text())
@@ -83,7 +83,7 @@ def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
  sx,sy=chonk_source(x,y,cw,ch,mask_at,amount,size,bounds)
  region=art_region(sx,sy,mask_at)
  lean=amount<.3 or getattr(mask_at,"persian",False)
- if region==1 or (lean and region==3): return sx,sy
+ if region==1 or (getattr(mask_at,"number",16)<16 and not getattr(mask_at,"persian",False) and region==2) or (lean and region==3): return sx,sy
  if region==2:
   if amount<.3 and art_region(x,y,mask_at)==1: return x,y
   g=mask_at(sx,sy)
@@ -93,7 +93,7 @@ def body_source_uncached(x,y,cw,ch,mask_at,atlas_at,amount,size,bounds):
     if a[0] and a[1]&3==1: return sx,sy-k-3
   return -1,-1
  o=art_region(x,y,mask_at)
- if region!=0 and (o==1 or (lean and o==3)): return -1,-1
+ if region!=0 and (o==1 or (getattr(mask_at,"number",16)<16 and not getattr(mask_at,"persian",False) and o==2) or (lean and o==3)): return -1,-1
  return x,y
 
 def breed_source(x,y,cw,ch,mask_at,breed):
@@ -168,7 +168,8 @@ def frame(file,n,w,atlas,mask,layout,amount=.3,size=1):
       c=at(atlas,bx,by); leg=coat(c,o,file); near=c[3]>0 and c[0]/255>.79
     under=bytes(result[p:p+4])
     top,low=(leg,under) if near else (under,leg)
-    result[p:p+4]=over([v/255 for v in top[:3]],top[3]/255,low)
+    if n>=16 or mask_at.persian:
+     result[p:p+4]=over([v/255 for v in top[:3]],top[3]/255,low)
  if file.get('breed') == 'persian' and not (amount==0 and size==0):
   persian(result,file,n,w,atlas,mask,layout,amount,size,at,mask_at)
  return result
